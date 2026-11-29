@@ -46,8 +46,11 @@ this unmerged/unreleased implementation, not a new requirement for approval of
 the already accepted protocol direction.
 
 `--transport unavailable` exercises an unreachable topic: the manifest reports
-`unavailable`, the CLI exits 0, `alerts.json` records an alert and `comment.json`
-prepares `lineage check unavailable`. No external alert or comment is sent.
+`unavailable`, the CLI exits 0, and a metadata-only alert enters a durable outbox.
+An explicitly configured receiver can acknowledge actual delivery; without one,
+the report says `unconfigured` and retains the pending alert. `alerts.json`
+records the condition and `comment.json` prepares `lineage check unavailable`.
+The comment remains unposted.
 `impact --pr 42 --comment` also prepares an unavailable response, because the
 impact engine and external comment adapter belong to later work packages.
 
@@ -63,7 +66,68 @@ Artifacts:
   `replaces: none` and never published as complete replacements.
 * `run-record.json`: measured timings, errors, conformance refusals and explicit
   local candidate status.
-* `alerts.json`: local alerts; delivery to an operational sink is not claimed.
+* `alerts.json`: the local alert conditions.
+* `alert-delivery.json`: configured/unconfigured state, pending and acknowledged
+  counts, bounded attempt results and the current alert's delivery status.
+
+## Unavailable-alert delivery
+
+Configure a receiver and a persistent outbox independently of the scanned
+`.lineage.yaml`. The Action inherits the same environment as the plain CLI:
+
+```sh
+export LINEAGE_ALERT_ENDPOINT=http://127.0.0.1:8088/alerts
+export LINEAGE_ALERT_OUTBOX=/out/durable-alerts
+lineage-ci scan --stage merged --commit "$COMMIT" --transport unavailable --stub
+lineage-ci deliver-alerts --alert-outbox /out/durable-alerts --out /out/delivery.json
+```
+
+The example requires an operator-started isolated receiver. It receives only
+the fixed unavailable code/message, repository, commit, stage, PR, first-observed
+time and stable alert ID. It must durably deduplicate the `Idempotency-Key` and
+return 2xx JSON containing exactly `alert_id` and `status`, where status is
+`accepted` or `duplicate`. A normal 2xx response without that acknowledgment
+leaves the alert pending. Repeated failures for the same repository/commit/route
+share one ID; receiver deduplication supports retry after a lost acknowledgment.
+
+The default delivery budget is three seconds, with at most two attempts of one
+second each. `LINEAGE_ALERT_TIMEOUT_SECONDS`, `LINEAGE_ALERT_MAX_ATTEMPTS`,
+`LINEAGE_ALERT_RETRY_DELAY_SECONDS` and `LINEAGE_ALERT_BUDGET_SECONDS` configure
+bounded retries. Optional bearer authentication comes only from
+`LINEAGE_ALERT_BEARER_TOKEN`; endpoint/token values are excluded from reports and
+outbox records. URL credentials, queries, fragments and redirects are rejected.
+
+Selection and backlog accounting share the delivery budget and fixed work
+limits: at most 256 directory steps and 64 examined records. When accounting
+cannot finish, `pending` is null, `pending_count_complete` is false and
+`backlog_state` is `incomplete`; `pending_lower_bound` reports only confirmed
+remaining work. `budget_exhausted` and `work_limit_reached` explain why processing
+stopped. An incomplete count is never treated as an empty or delivered outbox.
+Deferred records remain inside the durable outbox and must be retained with
+pending, acknowledged and blocked records. Malformed records are preserved in
+`blocked/` for operator repair; `blocked` is null if counting cannot finish.
+`acknowledged` counts this invocation's acknowledgments, not the lifetime total.
+Outbox readers require regular files and reject symbolic links, FIFOs and other
+special files before reading their contents. Regular hard links remain valid.
+Later invocations can continue a finite backlog. Filesystem operations are not
+preemptible, so the cooperative deadline does not guarantee a hard wall-clock
+limit on stalled storage.
+
+Use the same persistent outbox for scans and `deliver-alerts`. Failed delivery
+retains pending work and the command still exits zero; inspect the delivery
+report to determine whether the receiver acknowledged it. Later scans or an
+operator-scheduled drain retry pending records. No background delivery service
+or external comment adapter is implied. Local socket/restart checks establish
+the transport behavior; deployment to a real operational destination needs its
+own configuration and evidence.
+
+Runner failures use fixed diagnostic categories. Exception text, arbitrary
+exception class names and invalid command-line values are excluded from reports
+and CLI diagnostics; valid onboarding field guidance remains available.
+Extractor names and versions use the existing identifier contract. Rejected
+invalid identities appear as `<invalid-identity>` with fixed reason categories;
+valid registered metadata stays stable throughout a scan. The diagnostic
+snapshot is sanitized and copied before it is retained.
 
 The overhead check conservatively uses total scan wall time as an upper bound,
 including extraction; `unit_processing_ms` also includes hashing and worker
@@ -143,8 +207,9 @@ docker run --rm --network none --read-only --tmpfs /tmp --user "$(id -u):$(id -g
 The container and Action run the same entry point. Compare `scan-content.json`
 from fresh, identical baseline states. Actual wall-clock manifest timestamps
 will differ; normalized parity follows the approved direction recorded in
-`contract-proposals.md`. Holdout, full external comment/alert delivery, real
-technology extraction and a production release remain unverified or deferred.
+`contract-proposals.md`. Holdout, external comment delivery, deployment of the
+alert receiver, real technology extraction and a production release remain
+unverified or deferred.
 
 If the build environment uses an enterprise registry CA, pass the CA bundle as
 `docker build --secret id=registry_ca,src=/path/to/ca-bundle ...`; certificate

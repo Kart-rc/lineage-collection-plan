@@ -7,6 +7,10 @@ on:
       - 'src/**'
       - 'requirements.lock'
       - 'tests/test_twin_*.py'
+      - 'scripts/run_operational_pilot.py'
+      - 'tests/test_operational_pilot*.py'
+      - 'fixtures/otel-demo-3.1.0/catalog.yaml'
+      - 'fixtures/otel-demo-3.1.0/contracts/**'
 permissions:
   contents: read
 jobs:
@@ -48,10 +52,14 @@ jobs:
           cd ../..
           sh twin/build-probe.sh
       - name: Build worker image before the measured container startup
-        run: docker build -f twin/worker.Dockerfile -t lineage-platform:pilot .
+        run: |
+          python scripts/run_operational_pilot.py catalog-binding > /tmp/lineage-catalog-binding.json
+          CATALOG_COMMIT=$(python -c 'import json; print(json.load(open("/tmp/lineage-catalog-binding.json"))["commit"])')
+          CATALOG_BUNDLE_HASH=$(python -c 'import json; print(json.load(open("/tmp/lineage-catalog-binding.json"))["bundleHash"])')
+          docker build -f twin/worker.Dockerfile -t lineage-platform:pilot --build-arg "LINEAGE_CATALOG_COMMIT=$CATALOG_COMMIT" --build-arg "LINEAGE_CATALOG_BUNDLE_HASH=$CATALOG_BUNDLE_HASH" .
       - name: Measure one cold container start and ten minutes of load
         id: measurement
-        run: python twin/pilot.py --demo reference-demo --state twin/.state --output pilot-results --worker-image lineage-platform:pilot --invocation-id "$LINEAGE_PILOT_INVOCATION"
+        run: python scripts/run_operational_pilot.py run --demo reference-demo --state twin/.state --output pilot-results --worker-image lineage-platform:pilot --invocation-id "$LINEAGE_PILOT_INVOCATION"
       - name: Retain metadata summaries only
         if: always()
         uses: actions/upload-artifact@v4
@@ -62,17 +70,29 @@ jobs:
             pilot-results/pilot.json
             pilot-results/startup.json
             pilot-results/smoke.json
+            pilot-results/operational.json
+            pilot-results/measurements.json
       - name: Print the same metadata summaries for review
         if: always()
         run: |
           python - <<'PY'
           import json
           from pathlib import Path
-          for name in ('pilot.json', 'startup.json', 'smoke.json'):
+          for name in ('pilot.json', 'startup.json', 'smoke.json', 'operational.json'):
               path = Path('pilot-results') / name
               if path.is_file():
                   print('LINEAGE_METADATA ' + name + ' ' + json.dumps(json.loads(path.read_text()), separators=(',', ':')))
+          path = Path('pilot-results/measurements.json')
+          if path.is_file():
+              from twin.measure import validate_metadata_report
+              measured = json.loads(path.read_text())
+              validate_metadata_report(measured)
+              summary = {key: measured[key] for key in ('status', 'run_id', 'claims', 'scoped_checks', 'failure_categories')}
+              print('LINEAGE_METADATA measurements-summary.json ' + json.dumps(summary, separators=(',', ':')))
           PY
+      - name: Remove only this invocation's separate measurement broker
+        if: always() && steps.measurement.outcome != 'skipped'
+        run: python scripts/run_operational_pilot.py cleanup-owned-broker --state twin/.state --invocation-id "$LINEAGE_PILOT_INVOCATION"
       - name: Remove only infrastructure acquired by this pilot
         if: always() && steps.measurement.outcome != 'skipped'
         run: |

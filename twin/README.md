@@ -226,18 +226,22 @@ the named volume retained. Evidence is in
 `factory/runs/wave-0-1/checks/container-worker-smoke.json`. This establishes local
 runtime plumbing, not full reference-workload collection or latency acceptance.
 
-WP-03 is **incomplete**. The full-demo cold start gate (3/3 within 15 minutes),
-ten-minute live service-edge precision score and traced visible timing scenarios
-are not proven by these infrastructure and synthetic plumbing checks. The
-new readiness probes and strict starter still require a fresh full-workload run;
-source and mocked failure tests do not establish the cold-start or load gates.
-No holdout results were accessed or inferred.
+WP-03 remains **incomplete**. These infrastructure and synthetic plumbing checks
+do not establish its full acceptance. Candidate 9 subsequently recorded three
+separate container starts within 15 minutes and three ten-minute service-edge
+smoke measurements, with image/helper preparation excluded. Its third trial
+retained a post-window delivery error; its cause and final source drainage were
+not established. The candidate-bound evidence and remaining obligations are in
+`factory/runs/wave-0-1-load-proof/final-evidence.md`. Changes to the operational
+integration require fresh evidence against their own source identity. No holdout
+results were accessed or inferred.
 
 ## Hosted feasibility pilot
 
 `full-reference-pilot.yml` runs one fresh standard GitHub-hosted Ubuntu job.
 It checks out the pinned demo, builds the static probe with Go 1.27.4 and the
-candidate worker image, then invokes `twin/pilot.py`. Image/probe preparation
+candidate worker image, then invokes the operational wrapper around `twin/pilot.py`.
+Image/probe preparation
 is reported separately from the measured container start; reference image
 pulls stay inside the 900-second startup window.
 
@@ -264,8 +268,78 @@ counts. It stops its containers before the offline scorer, whose parser is
 capped at 8 GiB and 180 seconds. These checks establish only their stated
 scope; they do not measure the full IN-10 or IA-1 p95 requirements.
 
-Only `pilot.json`, `startup.json`, and `smoke.json` under `pilot-results` are
-uploaded. Raw OTLP and unrestricted process diagnostics remain in ignored
-state. The pilot retains failures and does not automatically retry. A
-successful pilot still requires three separately recorded fresh cold-start
-trials and the remaining work-package and human acceptance gates.
+The workflow uploads only `pilot.json`, `startup.json`, `smoke.json`,
+`operational.json`, and `measurements.json` under `pilot-results`. The latter
+contains validated numeric timing samples; log output uses its summary.
+Raw OTLP and unrestricted process diagnostics remain in ignored state. Results
+retain failures and do not automatically retry. A scoped pilot result does not
+replace the remaining work-package, original-capture, holdout or human gates.
+
+### Operational integration and shutdown evidence
+
+The worker's optional catalog mode reads a catalog, contracts and an explicit
+revision/hash binding. The packaged binding must match the supplied files;
+reusing a revision for different bytes is rejected. Catalog OWNS evidence uses
+the existing complete-unit acceptance path before current owner/tier/personal
+attributes are projected. PostgreSQL retains namespaced daily owner queues and
+cycle checkpoints. Queue days govern observation and deduplication; they do not
+invent a new runtime-evidence retention window. Existing bitemporal edge
+assertions remain separate from the current catalog attributes.
+
+The generated worker configuration supplies these inputs on the isolated
+lineage network. Its catalog source is `Kart-rc/lineage-collection-plan`; that
+separate source identity does not narrow the worker's merged-ingestion route.
+Catalog/queue failures are reported and retried without blocking evidence
+ingestion. The hosted wrapper checks actual operational checkpoint/projection
+evidence separately from general container health.
+
+For the extended run on a fresh disposable host, first use the catalog-binding
+and worker-build recipe in
+[`full-reference-pilot.yml`](../.github/workflows/full-reference-pilot.yml).
+It passes the Git-verified catalog commit and bundle hash as Docker build
+arguments; the extended wrapper checks them against the actual checkout.
+An image built with historical default arguments is sufficient for local
+platform use but does not establish this checkout binding. Then run:
+
+```sh
+LINEAGE_PILOT_INVOCATION=$(python -c 'import uuid; print(uuid.uuid4().hex)')
+python scripts/run_operational_pilot.py run --demo /path/to/pinned-demo \
+  --state twin/.state --output pilot-results --worker-image lineage-platform:pilot \
+  --invocation-id "$LINEAGE_PILOT_INVOCATION"
+```
+
+The wrapper binds actual checkout, running module and effective-configuration
+identities. Its timing hook runs after the original measured load window while
+the reference workload is still active. Producer latency measures a minimal
+Python HTTP producer using the real emission library; it does not establish
+overhead for every demo language. Runtime event-to-visible timing is distinct
+from Git merge/extraction-to-visible timing. Missing or timed-out samples remain
+visible; broader WP-11/IN-10 claims require their own evidence.
+
+Run the wrapper as a standalone Linux command. Its traffic sampler starts before
+measurement clients and requires a single-threaded process, checked against both
+Python threads and Linux tasks. Unsupported embedding or forced sampler shutdown
+leaves load proof unproven. Traffic progress counts only when bracketed reads lie
+inside actual emission-to-first-confirmation intervals; earlier, later or gap
+traffic cannot establish concurrent load. Fast intervals without sufficient
+observations also remain unproven. The overhead comparison requires a strictly
+positive measured baseline, and every missing or censored observation stays in
+the reported population.
+
+The pilot now records collector and forwarding observations before stopping
+anything, stops demo/capture writers, and freezes the collector input identities.
+A bounded 120-second poll may establish broker acknowledgement of the exact
+extracted metadata-event set from those complete prefixes. Partial/stale/changed
+sources, delivery failures and timeouts remain unproven. The collector then
+stops before the worker and stores. A second source snapshot checks the frozen
+boundary. This does not prove that every raw record is represented or that the
+same full event set reached the graph. Original startup/load/smoke results and
+the added operational diagnostics remain separately reported.
+
+Owned host commands retain one cancellation guard across process creation,
+bounded wait checkpoints and cleanup. Callable SIGALRM/SIGINT/SIGTERM handlers are
+delivered between wait slices capped at 50 ms; ignored/default dispositions stay
+intact. Interrupted commands receive a bounded five-second kill/reap attempt.
+Private command diagnostics record `group_signalled` and `leader_reaped` for the
+owned host process group. Docker-exec and container lifecycle evidence remains
+separate; killing a host client alone does not establish remote-process exit.

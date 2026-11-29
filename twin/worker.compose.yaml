@@ -26,9 +26,20 @@ services:
       - /snapshot-archive
       - --snapshots-topic
       - lineage.unit-snapshots
+      - --catalog-repository
+      - Kart-rc/lineage-collection-plan
+      - --catalog
+      - /app/fixtures/otel-demo-3.1.0/catalog.yaml
+      - --contracts
+      - /app/fixtures/otel-demo-3.1.0/contracts
+      - --catalog-binding
+      - /app/fixtures/otel-demo-3.1.0/catalog-binding.json
+      - --operations-refresh-seconds
+      - "60"
     environment:
       LINEAGE_DB_USER: neo4j
       LINEAGE_DB_PASSWORD: lineage-local-only
+      LINEAGE_OPERATIONS_POSTGRES_DSN: postgresql://lineage:lineage-local-only@lineage-postgres:5432/lineage
     networks: [lineage]
     volumes:
       - lineage-archive:/archive
@@ -41,6 +52,7 @@ services:
     depends_on:
       lineage-kafka: {condition: service_healthy}
       lineage-neo4j: {condition: service_healthy}
+      lineage-postgres: {condition: service_healthy}
       lineage-topics: {condition: service_completed_successfully}
     healthcheck:
       test: [CMD, python, -c, "import sqlite3; c=sqlite3.connect('file:/archive/index.sqlite3?mode=ro', uri=True); c.execute('SELECT count(*) FROM receipts').fetchone()"]

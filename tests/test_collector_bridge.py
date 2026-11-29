@@ -97,6 +97,54 @@ def test_outage_does_not_checkpoint_and_restart_redelivers_same_key(files):
         bridge.close()
 
 
+def test_health_binds_acknowledged_event_set_to_exact_frozen_source_bytes(files):
+    import hashlib
+    from twin.pilot import source_snapshot
+    capture, state = files
+    changes = capture.parent / "changes.jsonl"
+    changes.write_bytes(b"")
+    sink = Sink()
+    bridge = CollectorBridge(capture, changes, state, sink)
+    try:
+        report = bridge.run_once()
+        boundary = source_snapshot(capture.parent)
+        assert report["snapshot_sha256"] == boundary["sha256"]
+        assert report["snapshot_events"] == report["snapshot_acknowledged_events"] == 1
+        assert report["snapshot_event_sha256"] == hashlib.sha256(sink.calls[0][0].encode()).hexdigest()
+        assert report["pending"] == 0 and report["snapshot_complete_lines"] == 1
+        assert report["input_bytes"] == boundary["input_bytes"]
+        stored = health(state)
+        assert 0 < stored["cycle_started_at"] <= stored["updated_at"]
+        # An ignored raw JSONL row can change the exact source identity without
+        # changing the extracted event set or requiring another broker send.
+        with (capture / "traces.jsonl").open("ab") as stream:
+            stream.write(b'{}\n')
+        later = bridge.run_once()
+        assert later["pending"] == 0 and later["sent"] == 0
+        assert later["snapshot_sha256"] != report["snapshot_sha256"]
+        assert later["snapshot_event_sha256"] == report["snapshot_event_sha256"]
+        assert later["snapshot_complete_lines"] == 2 and later["snapshot_events"] == 1
+    finally:
+        bridge.close()
+
+
+def test_failed_send_preserves_exact_pending_boundary_without_payload(files):
+    capture, state = files
+    with (capture / "traces.jsonl").open("ab") as stream:
+        stream.write(SENTINEL.encode())
+    bridge = CollectorBridge(capture, None, state, Sink(False))
+    try:
+        report = bridge.run_once()
+        assert report["category"] == "delivery_unavailable"
+        assert report["pending"] == report["snapshot_events"] == 1
+        assert report["snapshot_acknowledged_events"] == 0
+        assert report["partial_lines"] == 1 and report["snapshot_complete_lines"] == 1
+        assert report["input_bytes"] > report["snapshot_complete_bytes"]
+        assert SENTINEL not in json.dumps(report) and SENTINEL not in json.dumps(health(state))
+    finally:
+        bridge.close()
+
+
 def test_pre_ack_outage_does_not_allow_rewritten_source_to_disappear_after_restart(files):
     capture, state = files
     bridge = CollectorBridge(capture, None, state, Sink(False))

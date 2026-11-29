@@ -53,6 +53,7 @@ jobs:
       LINEAGE_NEO4J_URI: bolt://127.0.0.1:17687
       LINEAGE_TEST_BOLT_URL: bolt://127.0.0.1:17687
       LINEAGE_TEST_BROKER: 127.0.0.1:19092
+      LINEAGE_TEST_POSTGRES_DSN: postgresql://lineage:lineage-local-only@127.0.0.1:15432/lineage
       LINEAGE_CI_IMAGE: lineage-ci:ci
       LINEAGE_COLLECTOR_IMAGE: lineage-platform:ci
       LINEAGE_WORKER_IMAGE: lineage-platform:ci
@@ -68,11 +69,15 @@ jobs:
       - name: Build the same CI runner used outside GitHub
         run: docker build -f lineage-ci/Dockerfile -t lineage-ci:ci .
       - name: Build the runtime collector image
-        run: docker build -f twin/worker.Dockerfile -t lineage-platform:ci .
+        run: |
+          python scripts/run_operational_pilot.py catalog-binding > /tmp/lineage-catalog-binding.json
+          CATALOG_COMMIT=$(python -c 'import json; print(json.load(open("/tmp/lineage-catalog-binding.json"))["commit"])')
+          CATALOG_BUNDLE_HASH=$(python -c 'import json; print(json.load(open("/tmp/lineage-catalog-binding.json"))["bundleHash"])')
+          docker build -f twin/worker.Dockerfile -t lineage-platform:ci --build-arg "LINEAGE_CATALOG_COMMIT=$CATALOG_COMMIT" --build-arg "LINEAGE_CATALOG_BUNDLE_HASH=$CATALOG_BUNDLE_HASH" .
       - name: Verify the dedicated CI runner and its container
         run: python -m pytest tests/test_ci.py --junitxml=docker-runner-test-results.xml
-      - name: Verify live graph, broker, queue store and both evidence transports
-        run: python -m pytest tests/test_core_bolt.py tests/test_pipeline.py tests/test_pipeline_kafka.py tests/test_snapshots_kafka.py tests/test_collector_kafka.py tests/test_twin_infrastructure.py --junitxml=docker-test-results.xml
+      - name: Verify live graph, broker, durable operations and isolated alert delivery
+        run: python -m pytest tests/test_core_bolt.py tests/test_pipeline.py tests/test_pipeline_kafka.py tests/test_snapshots_kafka.py tests/test_collector_kafka.py tests/test_twin_infrastructure.py tests/test_operations_databases.py tests/test_alerts.py --junitxml=docker-test-results.xml
       - uses: actions/upload-artifact@v4
         if: always()
         with:

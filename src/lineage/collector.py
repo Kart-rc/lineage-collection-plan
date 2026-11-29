@@ -119,7 +119,9 @@ def _snapshot(path: Path, previous: dict | None, remaining: int, limits: Limits)
             raise _ControlledError("input_invalid")
         records.append((number, record))
     guard = {"device": before.st_dev, "inode": before.st_ino, "complete_bytes": end,
-             "prefix_sha256": hashlib.sha256(raw[:end]).hexdigest()}
+             "prefix_sha256": hashlib.sha256(raw[:end]).hexdigest(),
+             "size_bytes": len(raw), "sha256": hashlib.sha256(raw).hexdigest(),
+             "complete_lines": raw.count(b"\n")}
     return records, guard, before.st_size, int(end < len(raw))
 
 
@@ -156,7 +158,7 @@ def _parse_worker(capture_dir, changes, previous, limit_values, output_path):
     limits = Limits(**limit_values)
     try:
         resource.setrlimit(resource.RLIMIT_AS, (limits.max_memory_bytes, limits.max_memory_bytes))
-        exports, sources, used, partial = {}, {}, 0, 0
+        exports, sources, snapshot, used, partial = {}, {}, {}, 0, 0
         change_rows = []
         paths = [Path(capture_dir) / filename for filename in ("traces.jsonl", "logs.jsonl")]
         if changes:
@@ -170,6 +172,11 @@ def _parse_worker(capture_dir, changes, previous, limit_values, output_path):
             partial += tail
             if guard is not None:
                 sources[identity] = guard
+            name = "changes.jsonl" if changes and path == Path(changes) else path.name
+            snapshot[name] = ({"present": False} if guard is None else {
+                "present": True, "size_bytes": guard["size_bytes"], "complete_bytes": guard["complete_bytes"],
+                "complete_lines": guard["complete_lines"], "sha256": guard["sha256"],
+                "complete_sha256": guard["prefix_sha256"]})
             if changes and path == Path(changes):
                 change_rows = rows
             else:
@@ -189,7 +196,11 @@ def _parse_worker(capture_dir, changes, previous, limit_values, output_path):
             if event["eventType"] == "EVIDENCE" and (not event["evidence"]["runtime"] or event["evidence"].get("replaces") == "unit"):
                 raise _ControlledError("static_protocol_rejected")
         result = {"status": "ok", "events": events, "sources": sources,
-                  "partial_lines": partial, "input_bytes": used, "diagnostics": collected.diagnostics}
+                  "partial_lines": partial, "input_bytes": used, "diagnostics": collected.diagnostics,
+                  "snapshot_sha256": hashlib.sha256(_canonical(snapshot).encode()).hexdigest(),
+                  "snapshot_sources": len(sources),
+                  "snapshot_complete_bytes": sum(row.get("complete_bytes", 0) for row in snapshot.values()),
+                  "snapshot_complete_lines": sum(row.get("complete_lines", 0) for row in snapshot.values())}
         encoded = _canonical(result).encode()
         if len(encoded) > limits.max_metadata_bytes:
             raise _ControlledError("metadata_limit")
@@ -361,6 +372,7 @@ class CollectorBridge:
 
     def run_once(self) -> dict:
         sent = 0
+        cycle_started_at = time.time()
         try:
             if self._inflight is not None:
                 if not self._inflight["done"].is_set():
@@ -374,29 +386,39 @@ class CollectorBridge:
                 return self._health(dict(parsed, sent=sent))
             self._guard_sources(parsed["sources"])
             acknowledged = {row[0] for row in self.connection.execute("SELECT digest FROM acknowledged")}
-            pending = {}
+            events = {}
             for event in parsed["events"]:
                 key = event_key(event)
-                if key not in acknowledged:
-                    pending[key] = event
+                events[key] = event
+            pending = {key: event for key, event in events.items() if key not in acknowledged}
+            # This is the exact metadata event set extracted from these source
+            # prefixes, not a promise that every raw record produced an event.
+            snapshot = {key: parsed[key] for key in ("snapshot_sha256", "snapshot_sources", "snapshot_complete_bytes", "snapshot_complete_lines")}
+            snapshot.update(cycle_started_at=cycle_started_at, snapshot_events=len(events),
+                            snapshot_event_sha256=hashlib.sha256("\n".join(sorted(events)).encode()).hexdigest(),
+                            input_bytes=parsed["input_bytes"], partial_lines=parsed["partial_lines"])
+
+            def observation(status, category):
+                return {"status": status, "category": category, "sent": sent, "pending": len(pending),
+                        "snapshot_acknowledged_events": len(events) - len(pending), **snapshot}
+
             for key, event in list(pending.items())[:self.limits.max_sends_per_cycle]:
                 if len(acknowledged) >= self.limits.max_acknowledged:
-                    return self._health({"status": "error", "category": "state_limit", "sent": sent})
+                    return self._health(observation("error", "state_limit"))
                 self._begin_send(key, event, parsed["sources"])
                 if not self._inflight["done"].is_set():
-                    return self._health({"status": "error", "category": "delivery_pending", "sent": sent})
+                    return self._health(observation("error", "delivery_pending"))
                 if not self._inflight["acknowledged"]:
                     self._inflight = None
-                    return self._health({"status": "error", "category": "delivery_unavailable", "sent": sent})
+                    return self._health(observation("error", "delivery_unavailable"))
                 self._acknowledge(key, parsed["sources"])
                 self._inflight = None
                 acknowledged.add(key)
                 del pending[key]
                 sent += 1
-                self._health({"status": "ok", "category": "sending", "sent": sent})
-            return self._health({"status": "ok", "category": "complete" if not pending else "more_pending",
-                                 "sent": sent, "pending": len(pending), "partial_lines": parsed["partial_lines"],
-                                 "input_bytes": parsed["input_bytes"], "diagnostics": parsed["diagnostics"]})
+                self._health(observation("ok", "sending"))
+            return self._health({**observation("ok", "complete" if not pending else "more_pending"),
+                                 "diagnostics": parsed["diagnostics"]})
         except Exception:
             # Errors from sqlite/transport/parsing must not carry raw source text.
             report = {"status": "error", "category": "checkpoint_unavailable", "sent": sent}

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+from contextlib import contextmanager, ExitStack
 from datetime import datetime, timezone
 import hashlib
 import json
@@ -13,9 +14,11 @@ import platform
 import re
 import signal
 import sqlite3
+import stat
 import subprocess
 import sys
 import tempfile
+from threading import current_thread, main_thread
 import time
 import uuid
 
@@ -31,6 +34,11 @@ LOAD_MINIMUM = 600
 SAMPLE_INTERVAL = 30
 LOAD_USERS = 5
 LOAD_PROGRESS_WINDOW = 2 * SAMPLE_INTERVAL
+COLLECTOR_DRAIN_SECONDS = 120
+COLLECTOR_DRAIN_INTERVAL = 5
+SOURCE_SNAPSHOT_SECONDS = 30
+COMMAND_CLEANUP_SECONDS = 5
+COMMAND_CANCEL_POLL_SECONDS = 0.05
 GIB = 1024 ** 3
 DISK_STOP_BYTES = GIB
 MEMORY_STOP_BYTES = 256 * 1024 ** 2
@@ -90,6 +98,15 @@ signal.alarm(0)
 print(json.dumps(result,sort_keys=True))
 """
 FLOW_FIELDS = ("accepted_receipts", "outbox_total", "outbox_sent", "graph_revisions", "graph_nodes", "graph_versions")
+LINEAGE_SERVICES = frozenset({"lineage-collector", "lineage-worker", "lineage-kafka", "lineage-neo4j", "lineage-postgres"})
+SHUTDOWN_PHASES = (
+    ("stop_load", frozenset({"load-generator"})),
+    ("stop_demo_producers", EXPECTED - LINEAGE_SERVICES - {"load-generator", "otel-collector"}),
+    ("stop_capture_writer", frozenset({"otel-collector"})),
+    ("stop_lineage_collector", frozenset({"lineage-collector"})),
+    ("stop_lineage_worker", frozenset({"lineage-worker"})),
+    ("stop_lineage_stores", frozenset({"lineage-kafka", "lineage-neo4j", "lineage-postgres", "lineage-topics"})),
+)
 COLLECTOR_CATEGORIES = frozenset({
     "sending", "complete", "more_pending", "delivery_pending", "delivery_unavailable", "state_limit",
     "checkpoint_unavailable", "parse_unavailable", "parse_timeout", "metadata_limit", "source_changed",
@@ -147,28 +164,145 @@ def write_json(path: Path, value) -> None:
         Path(temporary).unlink(missing_ok=True)
 
 
+@contextmanager
+def _defer_command_signals():
+    """Deliver callable cancellation only at protected lifecycle checkpoints.
+
+    A signal mask would be inherited by exec'ed children. Deferring the Python
+    handlers instead leaves their signal mask and the caller's timers unchanged.
+    Python signal handlers run only on the main thread.
+    """
+    previous, pending, primary = {}, {}, None
+
+    def deferred(number, frame):
+        pending.setdefault(number, frame)
+
+    def deliver(primary=None, interruptions=None):
+        interruptions = [] if interruptions is None else interruptions
+        for number, frame in tuple(pending.items()):
+            pending.pop(number)
+            try:
+                previous[number](number, frame)
+            except BaseException as error:
+                interruptions.append(error)
+        if primary is None and interruptions:
+            raise interruptions[0]
+        if isinstance(primary, Exception):
+            for error in interruptions:
+                if not isinstance(error, Exception):
+                    raise error
+
+    try:
+        if current_thread() is main_thread():
+            for number in (signal.SIGALRM, signal.SIGINT, signal.SIGTERM):
+                handler = signal.getsignal(number)
+                if callable(handler):
+                    previous[number] = handler
+                    signal.signal(number, deferred)
+        try:
+            yield deliver
+        except BaseException as error:
+            primary = error
+            raise
+    finally:
+        interruptions = []
+        # Attempt every restoration even if a now-restored handler interrupts
+        # the next one. A second cancellation cannot strand another handler.
+        for number, handler in reversed(tuple(previous.items())):
+            try:
+                signal.signal(number, handler)
+            except BaseException as error:
+                interruptions.append(error)
+        deliver(primary, interruptions)
+
+
+def _wait_owned_command(process, args, timeout, check_cancellation):
+    """Keep the normal wait timeout while observing cancellation within 50ms."""
+    deadline = None if timeout is None else time.monotonic() + timeout
+    while True:
+        check_cancellation()
+        remaining = COMMAND_CANCEL_POLL_SECONDS if deadline is None else max(0.0, deadline - time.monotonic())
+        try:
+            code = process.wait(timeout=min(COMMAND_CANCEL_POLL_SECONDS, remaining))
+        except subprocess.TimeoutExpired:
+            check_cancellation()
+            if deadline is not None and time.monotonic() >= deadline:
+                raise subprocess.TimeoutExpired(args, timeout) from None
+        else:
+            check_cancellation()
+            return code
+
+
+def _kill_owned_command(process):
+    """Signal this command's session group and boundedly reap its direct child."""
+    started = time.monotonic()
+    result = {"category": "cleanup_unconfirmed", "scope": "owned_host_process_group", "group_signalled": False, "group_absent": False,
+              "leader_reaped": False, "grace_seconds": COMMAND_CLEANUP_SECONDS}
+    interrupted = None
+    try:
+        os.killpg(process.pid, signal.SIGKILL)
+        result["group_signalled"] = True
+    except ProcessLookupError:
+        result["group_absent"] = True
+    except OSError:
+        pass
+    except BaseException as error:
+        interrupted = error
+    try:
+        process.wait(timeout=max(0.0, COMMAND_CLEANUP_SECONDS - (time.monotonic() - started)))
+        result["leader_reaped"] = True
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+    except BaseException as error:
+        interrupted = interrupted or error
+    if result["leader_reaped"] and (result["group_signalled"] or result["group_absent"]):
+        result["category"] = "owned_command_reaped"
+    result["elapsed_seconds"] = max(0.0, time.monotonic() - started)
+    return result, interrupted
+
+
 class Commands:
-    """Raw subprocess streams stay exclusively inside the ignored state tree."""
+    """Private command streams and cleanup of the owned host process group.
+
+    Reaping a Docker CLI does not prove termination of its remote exec process;
+    callback/container cleanup retains that separate responsibility.
+    """
     def __init__(self, state):
         self.folder = state / "pilot-logs" / uuid.uuid4().hex
         self.folder.mkdir(parents=True, exist_ok=True, mode=0o700)
         self.count = 0
+        self.last_cleanup = None
 
     def __call__(self, args, *, timeout=30, capture=True):
         self.count += 1
+        self.last_cleanup = None
         paths = [self.folder / f"{self.count:04d}.{suffix}" for suffix in ("stdout", "stderr")]
-        descriptors = [os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600) for path in paths]
-        with os.fdopen(descriptors[0], "wb") as stdout, os.fdopen(descriptors[1], "wb") as stderr:
-            process = subprocess.Popen(args, stdout=stdout, stderr=stderr, start_new_session=True)
-            try:
-                code = process.wait(timeout=timeout)
-            except (subprocess.TimeoutExpired, KeyboardInterrupt):
+        with ExitStack() as streams:
+            # File objects close on partial setup failure; no bare descriptor
+            # remains if cancellation interrupts creation of the second file.
+            stdout, stderr = [streams.enter_context(open(path, "xb", opener=lambda name, flags: os.open(name, flags, 0o600)))
+                              for path in paths]
+            process = None
+            # One guard remains active across spawn, wait, and cleanup entry.
+            # Separate guards would allow a second signal to skip cleanup in
+            # the gap after wait raised and before cleanup installed its guard.
+            with _defer_command_signals() as check_cancellation:
                 try:
-                    os.killpg(process.pid, signal.SIGKILL)
-                except ProcessLookupError:
-                    pass
-                process.wait()
-                raise
+                    check_cancellation()
+                    process = subprocess.Popen(args, stdout=stdout, stderr=stderr, start_new_session=True)
+                    code = _wait_owned_command(process, args, timeout, check_cancellation)
+                except BaseException as error:
+                    if process is not None:
+                        self.last_cleanup, interrupted = _kill_owned_command(process)
+                        try:
+                            write_json(self.folder / f"{self.count:04d}.cleanup.json", self.last_cleanup)
+                        except Exception:
+                            error.add_note("Owned command cleanup diagnostic could not be written")
+                        if self.last_cleanup["category"] != "owned_command_reaped":
+                            error.add_note("Owned command cleanup is unconfirmed")
+                        if isinstance(error, Exception) and interrupted is not None and not isinstance(interrupted, Exception):
+                            raise interrupted
+                    raise
         result = ""
         if capture:
             with paths[0].open("rb") as stream:
@@ -371,9 +505,19 @@ def collector_health(state):
         if updated > 253402300799:
             raise ValueError()
         result = {"available": True, "status": value["status"], "category": value["category"], "updated_at": updated}
-        for key in ("sent", "pending", "input_bytes", "partial_lines"):
+        for key in ("sent", "pending", "input_bytes", "partial_lines", "snapshot_sources", "snapshot_complete_bytes",
+                    "snapshot_complete_lines", "snapshot_events", "snapshot_acknowledged_events"):
             if key in value:
                 result[key] = integer(value[key])
+        for key in ("snapshot_sha256", "snapshot_event_sha256"):
+            if key in value:
+                if not isinstance(value[key], str) or not re.fullmatch(r"[0-9a-f]{64}", value[key]):
+                    raise ValueError()
+                result[key] = value[key]
+        if "cycle_started_at" in value:
+            result["cycle_started_at"] = finite(value["cycle_started_at"])
+            if result["cycle_started_at"] > updated:
+                raise ValueError()
         return result
     except sqlite3.DataError:
         return {"available": False, "reason": "record_too_large"}
@@ -381,6 +525,205 @@ def collector_health(state):
         return {"available": False, "reason": "invalid_record"}
     except Exception:
         return {"available": False, "reason": "read_unavailable"}
+
+
+def source_snapshot(state):
+    """Hash frozen input in place, with fixed names and bounded memory/time.
+
+    This identity covers all bytes. complete_bytes/lines delimit the newline
+    terminated prefix the collector can parse; they do not assert extraction of
+    an event from every raw record. No raw content is copied into an artifact.
+    """
+    files, used = {}, 0
+    deadline = time.monotonic() + SOURCE_SNAPSHOT_SECONDS
+    paths = {name: state / "capture" / name for name in ("traces.jsonl", "logs.jsonl")}
+    paths["changes.jsonl"] = state / "changes.jsonl"
+    for name, path in paths.items():
+        if path.is_symlink() or path.parent.is_symlink():
+            raise ValueError()
+        if not path.exists():
+            files[name] = {"present": False}
+            continue
+        digest, complete_digest = hashlib.sha256(), hashlib.sha256()
+        size = complete = lines = 0
+        descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        with os.fdopen(descriptor, "rb") as stream:
+            before = os.fstat(stream.fileno())
+            if not stat.S_ISREG(before.st_mode) or before.st_size + used > 4 * GIB:
+                raise ValueError()
+            while True:
+                if time.monotonic() >= deadline:
+                    raise ValueError()
+                chunk = stream.read(1024 * 1024)
+                if not chunk:
+                    break
+                used += len(chunk)
+                if used > 4 * GIB:
+                    raise ValueError()
+                last = chunk.rfind(b"\n") + 1
+                if last:
+                    complete_digest = digest.copy()
+                    complete_digest.update(chunk[:last])
+                    complete = size + last
+                lines += chunk.count(b"\n")
+                size += len(chunk)
+                digest.update(chunk)
+            after = os.fstat(stream.fileno())
+        current = path.stat()
+        identity = lambda value: (value.st_dev, value.st_ino, value.st_size, value.st_mtime_ns)
+        if identity(before) != identity(after) or identity(before) != identity(current) or size != before.st_size:
+            raise ValueError()
+        files[name] = {"present": True, "size_bytes": size, "complete_bytes": complete, "complete_lines": lines,
+                       "sha256": digest.hexdigest(), "complete_sha256": complete_digest.hexdigest()}
+    encoded = json.dumps(files, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False).encode()
+    return {"files": files, "sha256": hashlib.sha256(encoded).hexdigest(),
+            "source_count": sum(row["present"] for row in files.values()), "input_bytes": used,
+            "complete_bytes": sum(row.get("complete_bytes", 0) for row in files.values()),
+            "complete_lines": sum(row.get("complete_lines", 0) for row in files.values()),
+            "partial_lines": sum(row.get("complete_bytes") != row.get("size_bytes") for row in files.values())}
+
+
+def collector_drain(state, boundary, frozen_at, clock):
+    """Bounded observation of exact frozen-source metadata broker acceptance.
+
+    Aggregate worker/outbox/graph counts are deliberately not used here: zero
+    pending without matching source identity does not prove this boundary.
+    """
+    began = clock.monotonic()
+    result = {"status": "unproven", "reason": "collector_snapshot_unobserved", "observations": [],
+              "started_at": clock.utc(), "limit_seconds": COLLECTOR_DRAIN_SECONDS,
+              "boundary": "extractor_generated_metadata_events_from_frozen_complete_prefixes",
+              "source_sha256": boundary["sha256"], "broker_acknowledged": False,
+              "all_raw_records_represented": False, "source_to_graph_drained": False}
+    frozen_epoch = datetime.fromisoformat(frozen_at.replace("Z", "+00:00")).timestamp()
+    if not boundary["source_count"]:
+        result.update(reason="source_boundary_empty", ended_at=clock.utc(), elapsed_seconds=clock.monotonic() - began)
+        return result
+    while True:
+        observed_at = clock.utc()
+        value = collector_health(state)
+        result["observations"].append({"observed_at": observed_at, "completed_at": clock.utc(), "health": value})
+        observed_epoch = datetime.fromisoformat(result["observations"][-1]["completed_at"].replace("Z", "+00:00")).timestamp()
+        if not value.get("available"):
+            result["reason"] = "collector_health_unavailable"
+        elif value.get("status") != "ok":
+            result["reason"] = "collector_delivery_error"
+        elif value.get("snapshot_sha256") != boundary["sha256"]:
+            result["reason"] = "collector_snapshot_mismatch"
+        elif value.get("cycle_started_at", 0) < frozen_epoch:
+            result["reason"] = "collector_snapshot_stale"
+        elif value.get("updated_at", observed_epoch + 1) > observed_epoch:
+            result["reason"] = "collector_timestamp_invalid"
+        elif (value.get("pending") != 0 or value.get("category") != "complete"
+              or value.get("snapshot_events") is None
+              or value.get("snapshot_acknowledged_events") != value.get("snapshot_events")
+              or value.get("snapshot_event_sha256") is None):
+            result["reason"] = "collector_pending"
+        elif (value.get("input_bytes") != boundary["input_bytes"]
+              or value.get("snapshot_sources") != boundary["source_count"]
+              or value.get("snapshot_complete_bytes") != boundary["complete_bytes"]
+              or value.get("snapshot_complete_lines") != boundary["complete_lines"]
+              or value.get("partial_lines") != boundary["partial_lines"]):
+            result["reason"] = "collector_snapshot_mismatch"
+        elif boundary["partial_lines"]:
+            result["reason"] = "partial_source_record"
+            break
+        else:
+            result.update(status="broker_acknowledged", reason="matching_snapshot_acknowledged", broker_acknowledged=True,
+                          metadata_event_count=value["snapshot_events"], metadata_event_sha256=value["snapshot_event_sha256"])
+            break
+        remaining = COLLECTOR_DRAIN_SECONDS - (clock.monotonic() - began)
+        if remaining <= 0:
+            break
+        clock.sleep(min(COLLECTOR_DRAIN_INTERVAL, remaining))
+    result.update(ended_at=clock.utc(), elapsed_seconds=clock.monotonic() - began)
+    return result
+
+
+def owned_inventory(run, *, all_containers=False):
+    args = ["docker", "ps"] + (["-a"] if all_containers else [])
+    encoded = checked(run, args + ["--filter", f"label=com.docker.compose.project={PROJECT}",
+                                  "--format", '{{.ID}} {{.Label "com.docker.compose.service"}}'], timeout=10)
+    result = {}
+    for line in encoded.splitlines():
+        parts = line.split()
+        if (len(parts) != 2 or not re.fullmatch(r"[0-9a-f]{12,64}", parts[0])
+                or parts[1] not in EXPECTED | {"lineage-topics"} or parts[0] in result):
+            raise ValueError()
+        result[parts[0]] = parts[1]
+    return result
+
+
+def ordered_shutdown(run, state, run_id, clock, *, allow_drain):
+    """Only this invocation's fresh project; keep delivery services alive last."""
+    result = {"attempted": True, "stopped": False, "started_at": clock.utc(), "phases": [],
+              "drain": {"status": "unproven", "reason": "incomplete_load_window", "broker_acknowledged": False,
+                        "source_to_graph_drained": False}}
+
+    def owned():
+        marker = read_json(state / "pilot-attempt.json", limit=4096)
+        if marker != {"schema_version": 1, "project": PROJECT, "run_id": run_id, "fresh_project_acquired": True}:
+            raise ValueError()
+
+    def observe():
+        value = {"started_at": clock.utc(), "collector_health": collector_health(state)}
+        try:
+            value["flow"] = {"available": True, **flow_proof(run, state)}
+        except (Exception, KeyboardInterrupt):
+            value["flow"] = {"available": False, "reason": "flow_probe_unavailable"}
+        value["ended_at"] = clock.utc()
+        return value
+
+    try:
+        owned()
+        result["pre_shutdown"] = observe()
+        inventory = owned_inventory(run, all_containers=True)
+        writers_stopped = True
+        for name, services in SHUTDOWN_PHASES:
+            phase = {"phase": name, "started_at": clock.utc(), "services": sorted(services), "stopped": False}
+            try:
+                owned()
+                identifiers = [key for key, service in inventory.items() if service in services]
+                if identifiers:
+                    checked(run, ["docker", "stop", "--time", "30", *identifiers], timeout=45)
+                if any(service in services for service in owned_inventory(run).values()):
+                    raise ValueError()
+                phase["stopped"] = True
+            except (Exception, KeyboardInterrupt):
+                phase["category"] = "owned_service_stop_failed"
+            phase["ended_at"] = clock.utc()
+            result["phases"].append(phase)
+            if name in {"stop_load", "stop_demo_producers", "stop_capture_writer"}:
+                writers_stopped = writers_stopped and phase["stopped"]
+            if name == "stop_capture_writer" and allow_drain:
+                result["drain"] = {"status": "unproven", "reason": "source_writers_not_stopped", "broker_acknowledged": False,
+                                   "source_to_graph_drained": False}
+                if writers_stopped:
+                    try:
+                        began = clock.utc()
+                        boundary = source_snapshot(state)
+                        frozen_at = clock.utc()
+                        result["frozen_source"] = {"started_at": began, "observed_at": frozen_at, **boundary}
+                        result["drain"] = collector_drain(state, boundary, frozen_at, clock)
+                    except (Exception, KeyboardInterrupt):
+                        result["drain"].update(reason="source_snapshot_unavailable")
+                result["before_delivery_shutdown"] = observe()
+        owned()
+        result["stopped"] = not owned_inventory(run)
+        if "frozen_source" in result:
+            try:
+                final = source_snapshot(state)
+                result["final_source"] = {"observed_at": clock.utc(), **final}
+                stable = final == boundary
+            except (Exception, KeyboardInterrupt):
+                stable = False
+            result["frozen_source"]["stable_through_shutdown"] = stable
+            if not stable:
+                result["drain"].update(status="unproven", reason="source_changed_after_freeze", broker_acknowledged=False)
+    except (Exception, KeyboardInterrupt):
+        result["category"] = "owned_shutdown_unavailable"
+    result["ended_at"] = clock.utc()
+    return result
 
 
 def locust_proof(run, state):
@@ -448,7 +791,7 @@ def smoke_summary(value):
 
 def run_pilot(demo, state, output, *, worker_image="lineage-platform:pilot", run=None, clock=None,
               memory_probe=memory_info, disk_probe=docker_disk, score=smoke.score_capture, stats=smoke.capture_stats,
-              invocation_id=None):
+              invocation_id=None, before_shutdown=None):
     clock = clock or Clock()
     output, state, demo = Path(output), Path(state), Path(demo)
     run_id = uuid.uuid4().hex if invocation_id is None else invocation_id
@@ -539,7 +882,7 @@ def run_pilot(demo, state, output, *, worker_image="lineage-platform:pilot", run
         report["identities"] = {"source_commit": source_commit, "demo_commit": demo_commit, "worker_image_id": image,
                                 "probe_sha256": hashlib.sha256(probe.read_bytes()).hexdigest(),
                                 "source_sha256": {name: hashlib.sha256((ROOT / name).read_bytes()).hexdigest()
-                                                  for name in ("twin/pilot.py", "twin/start.py", "twin/smoke.py", "twin/images.lock.json", "twin/probe-toolchain.json", "twin/collector.compose.yaml")}}
+                                                  for name in ("twin/pilot.py", "twin/start.py", "twin/smoke.py", "twin/images.lock.json", "twin/probe-toolchain.json", "twin/collector.compose.yaml", "src/lineage/collector.py")}}
         write_json(state / "pilot-attempt.json", {"schema_version": 1, "project": PROJECT, "run_id": report["run_id"],
                                                   "fresh_project_acquired": True})
         report["ownership"]["acquired"] = True
@@ -579,9 +922,12 @@ def run_pilot(demo, state, output, *, worker_image="lineage-platform:pilot", run
         if report["failure_categories"]:
             raise PilotFailure(report["failure_categories"][0])
         try:
+            report["flow"]["baseline_observation_started_at"] = clock.utc()
             report["flow"]["baseline"] = flow_proof(run, state)
         except Exception:
             fail("flow_probe_unavailable")
+        finally:
+            report["flow"]["baseline_observation_ended_at"] = clock.utc()
         baseline_traffic = traffic()
         report["load"]["traffic"]["baseline"] = baseline_traffic
         load_started, load_at = clock.monotonic(), clock.utc()
@@ -652,6 +998,7 @@ def run_pilot(demo, state, output, *, worker_image="lineage-platform:pilot", run
             if not progress_proven:
                 fail("load_progress_unproven")
         try:
+            report["flow"]["final_observation_started_at"] = clock.utc()
             final = report["flow"]["final"] = flow_proof(run, state)
             baseline = report["flow"].get("baseline", {})
             holds = all(key in baseline and final[key] >= baseline[key] and final[key] > 0 for key in FLOW_FIELDS)
@@ -661,6 +1008,8 @@ def run_pilot(demo, state, output, *, worker_image="lineage-platform:pilot", run
                 fail("forwarding_proof_failed")
         except Exception:
             fail("flow_probe_unavailable")
+        finally:
+            report["flow"]["final_observation_ended_at"] = clock.utc()
     except PilotFailure as error:
         fail(error.category)
     except KeyboardInterrupt:
@@ -669,21 +1018,25 @@ def run_pilot(demo, state, output, *, worker_image="lineage-platform:pilot", run
         fail("pilot_unavailable")
     finally:
         if owned:
-            report["shutdown"]["attempted"] = True
-            try:
-                identifiers = checked(run, ["docker", "ps", "-aq", "--filter", f"label=com.docker.compose.project={PROJECT}"]).split()
-                if any(not re.fullmatch(r"[0-9a-f]{12,64}", identifier) for identifier in identifiers):
-                    raise ValueError()
-                if identifiers:
-                    checked(run, ["docker", "stop", "--time", "30", *identifiers], timeout=45)
-                running = checked(run, ["docker", "ps", "-q", "--filter", f"label=com.docker.compose.project={PROJECT}"])
-                if running:
-                    raise ValueError()
-                report["shutdown"]["stopped"] = True
-            except Exception:
+            if completed_window and before_shutdown is not None:
+                # The adapter must bound its own subprocesses and persist its
+                # own sanitized artifact. Never serialize arbitrary hook data.
+                hook = {"started_at": clock.utc(), "status": "error"}
+                try:
+                    before_shutdown(run_id=run_id, state=state, output=output,
+                                    run_window=json.loads(json.dumps(report["run_window"])),
+                                    load=json.loads(json.dumps(report["load"])), load_probe=lambda: locust_proof(run, state))
+                    hook["status"] = "completed"
+                except (Exception, KeyboardInterrupt):
+                    hook["category"] = "measurement_hook_unavailable"
+                hook["ended_at"] = clock.utc()
+                report["before_shutdown_measurement"] = hook
+            report["shutdown"] = ordered_shutdown(run, state, run_id, clock, allow_drain=completed_window)
+            if not report["shutdown"]["stopped"]:
                 fail("shutdown_failed")
             report["collector_health"] = collector_health(state) if report["shutdown"]["stopped"] else {
                 "available": False, "reason": "shutdown_incomplete"}
+            report["collector_health_observed_at"] = clock.utc()
         try:
             report["capture"] = raw_summary(stats(state / "capture", max_capture_bytes=4 * GIB, max_line_bytes=128 * 1024 ** 2))
         except Exception:
