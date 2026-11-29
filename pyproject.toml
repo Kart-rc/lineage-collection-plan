@@ -12,6 +12,7 @@ dependencies = [
   "jsonschema==4.26.0",
   "sqlglot==30.35.0",
   "neo4j==5.28.2",
+  "psycopg[binary]==3.2.13",
   "confluent-kafka==2.12.2",
   "pyarrow==22.0.0",
 ]

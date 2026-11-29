@@ -15,6 +15,20 @@ def edge_key(edge: dict) -> tuple[str, str, str]:
     return endpoint(edge["from"]), edge["type"], endpoint(edge["to"])
 
 
+def _dependency_variants(edges: list[dict]) -> dict:
+    """Explicit material dependency metadata, scoped to the same predicate.
+
+    Unqualified summaries are unknown, not contradictory. Confidence, source
+    provenance and duplicate observations do not change dependency semantics.
+    """
+    variants = {}
+    for edge in edges:
+        if edge.get("class") is not None and edge.get("subtype") is not None:
+            variants.setdefault(edge.get("condition"), set()).add(
+                (edge["class"], edge["subtype"], edge.get("masking", False)))
+    return variants
+
+
 class Reconciler:
     """Queue identity is (UTC day, from URN, edge type, to URN).
 
@@ -58,12 +72,20 @@ Multiple reasons merge into one item. This candidate is a single-writer store.
 
     def reconcile(self, static_edges: list[dict], runtime_edges: list[dict], day: str,
                   *, declared_edges: list[dict] = (), disputed_edges: list[dict] = ()) -> list[dict]:
-        static = {edge_key(e): e for e in static_edges}
-        runtime = {edge_key(e): e for e in runtime_edges}
+        static, runtime = {}, {}
+        for grouped, edges in ((static, static_edges), (runtime, runtime_edges)):
+            for edge in edges:
+                grouped.setdefault(edge_key(edge), []).append(edge)
         for key in static.keys() - runtime.keys():
-            self.queue(static[key], day, "static-only")
+            self.queue(static[key][0], day, "static-only")
         for key in runtime.keys() - static.keys():
-            self.queue(runtime[key], day, "runtime-only")
+            self.queue(runtime[key][0], day, "runtime-only")
+        for key in static.keys() & runtime.keys():
+            static_variants = _dependency_variants(static[key])
+            runtime_variants = _dependency_variants(runtime[key])
+            if any(static_variants[condition] != runtime_variants[condition]
+                   for condition in static_variants.keys() & runtime_variants.keys()):
+                self.queue(static[key][0], day, "disagreeing")
         for edge in declared_edges:
             if edge_key(edge) not in runtime:
                 self.queue(edge, day, "declared-never-seen")

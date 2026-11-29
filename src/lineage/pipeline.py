@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 import signal
 from copy import deepcopy
@@ -230,6 +231,12 @@ def main(argv=None) -> int:
     parser.add_argument("--owner-action-id")
     parser.add_argument("--actor", help="Attribution only; this local CLI does not authenticate the actor")
     parser.add_argument("--recorded-at")
+    parser.add_argument("--catalog", type=Path, help="Enable catalog projection and durable daily reconciliation")
+    parser.add_argument("--contracts", type=Path)
+    parser.add_argument("--catalog-binding", type=Path, help="Explicit catalog commit and expected bundleHash JSON")
+    parser.add_argument("--catalog-repository", help="Catalog source repository, without narrowing the worker's evidence route")
+    parser.add_argument("--operations-postgres-dsn", default=os.environ.get("LINEAGE_OPERATIONS_POSTGRES_DSN"))
+    parser.add_argument("--operations-refresh-seconds", type=float, default=60)
     args = parser.parse_args(argv)
     if sum(bool(value) for value in (args.events, args.broker, args.release_snapshot)) != 1:
         parser.error("Provide exactly one of --events, --broker or --release-snapshot")
@@ -241,6 +248,12 @@ def main(argv=None) -> int:
     if args.snapshots_topic == args.evidence_topic:
         parser.error("Snapshot completions require a separate topic")
     namespace = route_namespace(route) if args.stage == "proposed" else args.namespace
+    operations_enabled = any((args.catalog, args.contracts, args.catalog_binding, args.catalog_repository, args.operations_postgres_dsn))
+    if operations_enabled and not all((args.catalog, args.contracts, args.catalog_binding, args.operations_postgres_dsn,
+                                       args.snapshot_root, args.catalog_repository or args.repository, args.bolt_url)):
+        parser.error("Operations require catalog, contracts, catalog-binding, operations-postgres-dsn, snapshot-root, catalog-repository (or repository) and bolt-url")
+    if not math.isfinite(args.operations_refresh_seconds) or not 0 < args.operations_refresh_seconds <= 86400:
+        parser.error("Operations refresh interval must be finite and between 0 and 86400 seconds")
     store = BoltGraphStore(args.bolt_url,
                            (os.environ.get("LINEAGE_DB_USER", "neo4j"), os.environ.get("LINEAGE_DB_PASSWORD", "lineage-local-only")),
                            namespace=namespace) if args.bolt_url else None
@@ -248,6 +261,12 @@ def main(argv=None) -> int:
     consumer = None
     try:
         pipeline = RuntimePipeline(archive, store, snapshot_root=args.snapshot_root, route=route)
+        operations = None
+        if operations_enabled:
+            from .operations import OperationalCoordinator, PostgresQueueStore
+            operations = OperationalCoordinator(pipeline, catalog_path=args.catalog, contracts_path=args.contracts,
+                binding_path=args.catalog_binding, queue_store=PostgresQueueStore(args.operations_postgres_dsn, namespace),
+                catalog_repository=args.catalog_repository, refresh_seconds=args.operations_refresh_seconds)
         if args.release_snapshot:
             changes = pipeline.release_snapshot(args.release_snapshot, owner_action_id=args.owner_action_id,
                                                 actor=args.actor, recorded_at=args.recorded_at)
@@ -260,6 +279,8 @@ def main(argv=None) -> int:
                     event = json.loads(line)
                     changes += len(pipeline.process(event, recorded_at=event["eventTime"]))
                     count += 1
+            if operations is not None:
+                print(json.dumps(operations.tick()), flush=True)
             print(json.dumps({"events": count, "material_changes": changes, "archive": str(args.archive)}))
             return 0
         from confluent_kafka import Consumer
@@ -278,6 +299,10 @@ def main(argv=None) -> int:
         signal.signal(signal.SIGTERM, stop)
         signal.signal(signal.SIGINT, stop)
         while running:
+            if operations is not None:
+                result = operations.tick()
+                if result is not None:
+                    print(json.dumps(result), flush=True)
             # Outbox errors leave offsets/receipts intact and cause a restart.
             pipeline.flush(sink)
             message = consumer.poll(1)

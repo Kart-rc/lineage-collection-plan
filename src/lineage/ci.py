@@ -25,11 +25,50 @@ from jsonschema import Draft202012Validator, FormatChecker
 from .config import schema
 from .plugins import (ExtractContext, InputRef, PluginRegistry, RepoView, StubExtractor,
                       UnitRef, WorkerFailure, WorkerTimeout, canonical, checked_path,
-                      digest, isolated, opaque_event, stub_fixture)
+                      digest, isolated, opaque_event, rejection_report, stub_fixture)
 
 VERSION = "0.1.0"
 REPO_SCHEMA = "factory/specs/build-collection/interfaces/lineage-repo.schema.json"
 MANIFEST_SCHEMA = "factory/specs/build-collection/interfaces/unit-manifest.schema.json"
+_FAILURE_MESSAGES = {
+    "stage": "stage: choose proposed or merged",
+    "proposed_pr": "pr: proposed scans require a positive PR number",
+    "merged_pr": "pr: merged scans must not carry a PR number",
+    "transport": "transport: choose local, kafka or unavailable",
+    "broker": "transport: kafka requires --broker",
+    "configuration": "configuration: scan unavailable until the named fields are fixed",
+    "busy": "state: another scan is active; retry without blocking the build",
+    "stale": "state: stale merged scan cannot overwrite a newer merged baseline",
+    "ownership": "extractors: overlapping unit ownership is not supported",
+    "unavailable": "transport: completion topic unavailable",
+    "deadline": "transport: scan deadline reached before completion publication",
+}
+
+
+class _RunnerFailure(Exception):
+    def __init__(self, reason: str):
+        self.reason = reason
+
+
+def _safe_failure(error: Exception) -> str:
+    """Select literal diagnostics without formatting dependency-controlled data."""
+    if type(error) is _RunnerFailure:
+        reason = getattr(error, "reason", None)
+        return _FAILURE_MESSAGES.get(reason, "runner: unavailable (internal)") if type(reason) is str else "runner: unavailable (internal)"
+    for types, category in (((TimeoutError, subprocess.TimeoutExpired, WorkerTimeout), "timeout"),
+                            ((ConnectionError,), "connection"), ((OSError,), "io"),
+                            ((ValueError, TypeError, KeyError), "invalid_data"),
+                            ((WorkerFailure,), "extractor")):
+        if isinstance(error, types):
+            return "runner: unavailable (" + category + ")"
+    return "runner: unavailable (internal)"
+
+
+class _SafeArgumentParser(argparse.ArgumentParser):
+    def error(self, message):
+        # argparse's message may include raw argv, including credential URLs.
+        self.print_usage(sys.stderr)
+        self.exit(2, "lineage check unavailable: invalid arguments; use --help\n")
 
 
 def _field(path) -> str:
@@ -181,7 +220,10 @@ def scan(*, repository_dir: str | Path, stage: str, commit: str, base: str | Non
          registry: PluginRegistry | None = None, unit_seconds: float | None = None,
          clock: Callable[[], str] = _now, snapshot_root: str | Path | None = None,
          broker: str | None = None, snapshot_topic: str = "lineage.unit-snapshots",
-         coordinator=None, publisher=None) -> dict:
+         coordinator=None, publisher=None, alert_outbox: str | Path | None = None,
+         alert_endpoint: str | None = None, alert_timeout: float | str | None = None,
+         alert_max_attempts: int | str | None = None, alert_retry_delay: float | str | None = None,
+         alert_budget: float | str | None = None) -> dict:
     """Always return a structured result; own failures never become a failing CI exit.
 
     local means durable completion staging, not graph acceptance. kafka requires
@@ -191,7 +233,8 @@ def scan(*, repository_dir: str | Path, stage: str, commit: str, base: str | Non
     state = Path(state_dir).resolve() if state_dir else directory / ".lineage-state"
     snapshot_root = Path(snapshot_root).resolve() if snapshot_root else state / "snapshots"
     started, start_tick = clock(), time.monotonic()
-    record = {"candidate": True, "transport": transport, "published": False, "publication_complete": False,
+    record = {"candidate": True, "transport": transport if type(transport) is str and
+              transport in ("local", "kafka", "unavailable") else "unknown", "published": False, "publication_complete": False,
               "graph_accepted": False, "started": started,
               "errors": [], "alerts": [], "timings": {}, "conformance_rejected": {}}
     manifest = None
@@ -199,20 +242,20 @@ def scan(*, repository_dir: str | Path, stage: str, commit: str, base: str | Non
     extraction_ms = 0
     try:
         if stage not in ("proposed", "merged"):
-            raise ValueError("stage: choose proposed or merged")
+            raise _RunnerFailure("stage")
         if stage == "proposed" and (pr is None or pr < 1):
-            raise ValueError("pr: proposed scans require a positive PR number")
+            raise _RunnerFailure("proposed_pr")
         if stage == "merged" and pr is not None:
-            raise ValueError("pr: merged scans must not carry a PR number")
+            raise _RunnerFailure("merged_pr")
         if transport not in ("local", "kafka", "unavailable"):
-            raise ValueError("transport: choose local, kafka or unavailable")
+            raise _RunnerFailure("transport")
         if transport == "kafka" and not broker and publisher is None:
-            raise ValueError("transport: kafka requires --broker")
+            raise _RunnerFailure("broker")
         repo = RepoView.from_git(directory, commit)
         config, errors = read_config(repo.read_bytes(checked_path(config_path)))
         if errors:
             record["errors"] = errors
-            raise ValueError("configuration: scan unavailable until the named fields are fixed")
+            raise _RunnerFailure("configuration")
         repo = replace(repo, config=config, exclude=tuple(config.get("exclude", [])))
         if base:
             base = RepoView.from_git(directory, base).commit
@@ -240,18 +283,18 @@ def scan(*, repository_dir: str | Path, stage: str, commit: str, base: str | Non
             registry.register(StubExtractor(), stub_fixture(), deadline)
         elif not registry.values():
             registry.discover(deadline)
-        record["conformance_rejected"] = registry.rejected
+        record["conformance_rejected"] = rejection_report(registry.rejected)
         cache_path = state / config["repository"] / "candidate-merged.json"
         cache_path.parent.mkdir(parents=True, exist_ok=True)
         lock = (cache_path.parent / "scan.lock").open("a")
         try:
             fcntl.flock(lock.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError as error:
-            raise ValueError("state: another scan is active; retry without blocking the build") from error
+            raise _RunnerFailure("busy") from error
         cached = _load(cache_path)
         if (stage == "merged" and cached and cached.get("commit") != repo.commit
                 and _ancestor(directory, repo.commit, cached.get("commit", ""))):
-            raise ValueError("state: stale merged scan cannot overwrite a newer merged baseline")
+            raise _RunnerFailure("stale")
         cache_valid = bool(cached and cached.get("candidate") is True and cached.get("repository") == config["repository"]
                            and _ancestor(directory, cached.get("commit", ""), repo.commit)
                            and (not base or cached["commit"] == base))
@@ -314,7 +357,7 @@ def scan(*, repository_dir: str | Path, stage: str, commit: str, base: str | Non
                 record["errors"].append(f"{item['path']}: claimed by no extractor")
         identities = [unit.urn for unit, _, _ in found]
         if len(identities) != len(set(identities)):
-            raise ValueError("extractors: overlapping unit ownership is not supported")
+            raise _RunnerFailure("ownership")
         snapshots, next_units, diagnostics, completion_requests = [], {}, [], []
         partial = bool(failed_paths)
         found.sort(key=lambda entry: entry[0].urn)
@@ -410,7 +453,7 @@ def scan(*, repository_dir: str | Path, stage: str, commit: str, base: str | Non
         _write(output / "candidate-snapshots.json", staging)
         _write(output / "diagnostic-events.json", diagnostics)
         if transport == "unavailable" and not snapshots:
-            raise ValueError("transport: completion topic unavailable")
+            raise _RunnerFailure("unavailable")
         from .merge import UnitSnapshot
         publisher = publisher or make_publisher()
         completions = []
@@ -425,7 +468,7 @@ def scan(*, repository_dir: str | Path, stage: str, commit: str, base: str | Non
         _write(intent_path, {"route": route, "units": intents})
         for snapshot, (request_id, revision) in zip(snapshots, completion_requests, strict=True):
             if time.monotonic() >= deadline:
-                raise ValueError("transport: scan deadline reached before completion publication")
+                raise _RunnerFailure("deadline")
             if isinstance(getattr(publisher, "sink", None), KafkaSnapshotSink):
                 publisher.sink.ack_timeout = min(publisher.sink.ack_timeout, deadline - time.monotonic())
             completions.append(publisher.publish(UnitSnapshot.from_dict(snapshot), route, request_id, unit_revision=revision))
@@ -457,17 +500,28 @@ def scan(*, repository_dir: str | Path, stage: str, commit: str, base: str | Non
         elif stage == "proposed" and not partial:
             _write(overlay_path, {"repository": config["repository"], "pr": pr, "commit": repo.commit, "units": next_units})
     except Exception as error:
-        # Deliberately omit arbitrary exception text: collectors can carry literals.
-        if isinstance(error, ValueError) and str(error).startswith(("stage:", "pr:", "configuration:", "transport:", "state:", "extractors:")):
-            record["errors"].append(str(error))
-        else:
-            record["errors"].append("runner: unavailable (" + type(error).__name__ + ")")
+        record["errors"].append(_safe_failure(error))
         if manifest:
             manifest["outcome"] = "unavailable"
         record["alerts"].append({"code": "LINEAGE_CHECK_UNAVAILABLE", "message": "lineage check unavailable"})
     finally:
         if lock:
             lock.close()
+    from .alerts import deliver_alerts, unavailable_alert
+    alert = None
+    if any(item["code"] == "LINEAGE_CHECK_UNAVAILABLE" for item in record["alerts"]):
+        alert = unavailable_alert(repository=manifest["repository"] if manifest else None,
+                                  commit=manifest["commit"] if manifest else
+                                  commit if isinstance(commit, str) and re.fullmatch(r"[0-9a-f]{40}", commit) else None,
+                                  stage=stage if stage in ("proposed", "merged") else None,
+                                  pr=pr if type(pr) is int and pr > 0 else None, observed_at=started)
+    # Delivery state is operational metadata, outside the normalized manifest.
+    # Pending alerts are also retried on later healthy scans. A mounted outbox
+    # and deliver-alerts command let deployments retry independently of CI.
+    record["alert_delivery"] = deliver_alerts(
+        alert_outbox if alert_outbox is not None else os.environ.get("LINEAGE_ALERT_OUTBOX", str(state / "alerts")),
+        alert=alert, endpoint=alert_endpoint, timeout_seconds=alert_timeout, max_attempts=alert_max_attempts,
+        retry_delay_seconds=alert_retry_delay, budget_seconds=alert_budget)
     finished = clock()
     record["finished"] = finished
     elapsed_ms = max(0, int((time.monotonic() - start_tick) * 1000))
@@ -483,13 +537,14 @@ def scan(*, repository_dir: str | Path, stage: str, commit: str, base: str | Non
         _write(output / "scan-content.json", content)
     _write(output / "run-record.json", record)
     _write(output / "alerts.json", record["alerts"])
+    _write(output / "alert-delivery.json", record["alert_delivery"])
     if record["alerts"]:
         _write(output / "comment.json", {"posted": False, "message": "lineage check unavailable"})
     return {"manifest": manifest, "record": record}
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(prog="lineage-ci")
+    parser = _SafeArgumentParser(prog="lineage-ci")
     commands = parser.add_subparsers(dest="command", required=True)
     validate = commands.add_parser("validate")
     validate.add_argument("--config", default=".lineage.yaml")
@@ -507,6 +562,15 @@ def main(argv: list[str] | None = None) -> int:
     scanner.add_argument("--broker", help="Kafka bootstrap servers for completion publication")
     scanner.add_argument("--snapshot-topic", default="lineage.unit-snapshots")
     scanner.add_argument("--stub", action="store_true", help="Explicit fixture mode, not real technology extraction")
+    delivery = commands.add_parser("deliver-alerts", help="Retry a durable alert outbox; always exits zero")
+    delivery.add_argument("--out", help="Optional path for the safe delivery report JSON")
+    for command in (scanner, delivery):
+        command.add_argument("--alert-outbox", help="Durable outbox directory (LINEAGE_ALERT_OUTBOX)")
+        command.add_argument("--alert-endpoint", help="Opt-in HTTP(S) receiver (LINEAGE_ALERT_ENDPOINT); no URL credentials")
+        command.add_argument("--alert-timeout", help="Per-attempt wall-clock seconds, 0.05..5 (LINEAGE_ALERT_TIMEOUT_SECONDS)")
+        command.add_argument("--alert-max-attempts", help="Attempts per invocation, 1..10 (LINEAGE_ALERT_MAX_ATTEMPTS)")
+        command.add_argument("--alert-retry-delay", help="Initial retry delay seconds, 0.01..5 (LINEAGE_ALERT_RETRY_DELAY_SECONDS)")
+        command.add_argument("--alert-budget", help="Delivery wall-clock seconds, 0.05..10 (LINEAGE_ALERT_BUDGET_SECONDS)")
     impact = commands.add_parser("impact")
     impact.add_argument("--pr", type=int, required=True)
     impact.add_argument("--comment", action="store_true")
@@ -520,9 +584,23 @@ def main(argv: list[str] | None = None) -> int:
             result = scan(repository_dir=args.repo, stage=args.stage, commit=args.commit, base=args.base,
                           pr=args.pr, config_path=args.config, out_dir=args.out, state_dir=args.state_dir,
                           transport=args.transport, stub=args.stub, snapshot_root=args.snapshot_root,
-                          broker=args.broker, snapshot_topic=args.snapshot_topic)
+                          broker=args.broker, snapshot_topic=args.snapshot_topic, alert_outbox=args.alert_outbox,
+                          alert_endpoint=args.alert_endpoint, alert_timeout=args.alert_timeout,
+                          alert_max_attempts=args.alert_max_attempts, alert_retry_delay=args.alert_retry_delay,
+                          alert_budget=args.alert_budget)
             print(json.dumps({"outcome": result["manifest"]["outcome"] if result["manifest"] else "unavailable",
-                              "candidate": True, "published": result["record"]["published"], "errors": result["record"]["errors"]}, sort_keys=True))
+                              "candidate": True, "published": result["record"]["published"], "errors": result["record"]["errors"],
+                              "alert_delivery": result["record"]["alert_delivery"]}, sort_keys=True))
+        elif args.command == "deliver-alerts":
+            from .alerts import deliver_alerts
+            report = deliver_alerts(args.alert_outbox if args.alert_outbox is not None else
+                                    os.environ.get("LINEAGE_ALERT_OUTBOX", ".lineage-state/alerts"),
+                                    endpoint=args.alert_endpoint, timeout_seconds=args.alert_timeout,
+                                    max_attempts=args.alert_max_attempts, retry_delay_seconds=args.alert_retry_delay,
+                                    budget_seconds=args.alert_budget)
+            if args.out:
+                _write(Path(args.out), report)
+            print(json.dumps(report, sort_keys=True))
         else:
             # Impact and external comments belong to wave 3; never fabricate them.
             _write(Path(args.out) / "comment.json", {"pr": args.pr, "posted": False,
@@ -533,7 +611,7 @@ def main(argv: list[str] | None = None) -> int:
         # Even malformed arguments fail open; only a separate contract gate blocks.
         return 0
     except Exception as error:
-        print("lineage check unavailable (" + type(error).__name__ + ")", file=sys.stderr)
+        print("lineage check unavailable; " + _safe_failure(error), file=sys.stderr)
     return 0
 
 

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from copy import deepcopy
 from pathlib import Path
+import re
 from typing import Iterable
 
 import yaml
@@ -22,24 +23,43 @@ def dataset_ref(urn: str) -> dict:
 
 
 class Catalog:
-    def __init__(self, path: str | Path | None = None, contracts: str | Path | None = None, *, document: dict | None = None):
+    def __init__(self, path: str | Path | None = None, contracts: str | Path | None = None, *, document: dict | None = None,
+                 contract_documents: Iterable[dict] | None = None):
         root = repository_root() / "fixtures/otel-demo-3.1.0"
         self.document = deepcopy(document) if document is not None else yaml.safe_load(Path(path or root / "catalog.yaml").read_text())
+        if not isinstance(self.document, dict):
+            raise ValueError("Catalog requires a mapping")
         self.nodes: dict[str, dict] = {}
         self.personal: set[str] = set()
+        self.fields: set[str] = set()
+        for group in ("services", "datasets", "flags"):
+            if not isinstance(self.document.get(group, {}), dict):
+                raise ValueError("Catalog groups require mappings")
         for name, row in self.document.get("services", {}).items():
+            if not isinstance(name, str) or not re.fullmatch(r"[a-z0-9][a-z0-9._-]*", name):
+                raise ValueError("Catalog service requires a canonical name")
             tier = CRITICALITY_TIERS.get(row["criticality"], row.get("tier"))
+            if row["criticality"] not in {*CRITICALITY_TIERS, "unlabelled"}:
+                raise ValueError("Unknown service criticality")
             self._add(f"svc://otel-demo/{name}", row["owner"], tier)
         for group in ("datasets", "flags"):
             for urn, row in self.document.get(group, {}).items():
                 self._add(urn, row["owner"], row["tier"])
-        for contract_path in sorted(Path(contracts or root / "contracts").glob("*.yaml")):
-            self._contract(yaml.safe_load(contract_path.read_text()))
+        if not self.nodes:
+            raise ValueError("Catalog requires owned nodes")
+        documents = contract_documents if contract_documents is not None else (
+            yaml.safe_load(p.read_text()) for p in sorted(Path(contracts or root / "contracts").glob("*.yaml")))
+        for contract in documents:
+            self._contract(contract)
 
     def _add(self, urn: str, owner: str, tier: int) -> None:
-        if not owner or tier not in (1, 2, 3):
+        if not isinstance(owner, str) or not re.fullmatch(r"team-[a-z0-9-]+", owner) or type(tier) is not int or tier not in (1, 2, 3):
             raise ValueError("Catalog node requires owner and tier 1, 2 or 3")
-        self.nodes[normalize(urn)] = {"owner": owner, "tier": tier}
+        urn = normalize(urn)
+        dataset_ref(urn)
+        if urn in self.nodes:
+            raise ValueError("Catalog contains duplicate canonical nodes")
+        self.nodes[urn] = {"owner": owner, "tier": tier}
 
     def _contract(self, contract: dict) -> None:
         server = contract["server"]
@@ -52,7 +72,11 @@ class Catalog:
         elif server["type"] == "postgres":
             for record in contract.get("schema", []):
                 dataset = normalize(f"postgres://{server['host']}/{server['database']}.{record['physicalName']}")
+                if dataset not in self.nodes:
+                    raise ValueError("Contract dataset is not catalogued")
                 self._properties(dataset, record.get("properties", []))
+        else:
+            raise ValueError("Unsupported catalog contract server")
 
     def _properties(self, dataset: str, properties: list, prefix: str = "", inherited_personal: bool = False) -> None:
         for prop in properties:
@@ -60,8 +84,12 @@ class Catalog:
             personal = inherited_personal or prop.get("classification") == "personal"
             if prop.get("logicalType") == "array":
                 field += "[]"
+            urn = normalize(dataset + "#" + field)
+            if urn in self.fields:
+                raise ValueError("Contract contains duplicate canonical fields")
+            self.fields.add(urn)
             if personal:
-                self.personal.add(normalize(dataset + "#" + field))
+                self.personal.add(urn)
             self._properties(dataset, prop.get("properties", []), field + ".", personal)
             self._properties(dataset, prop.get("items", {}).get("properties", []), field + ".", personal)
 
