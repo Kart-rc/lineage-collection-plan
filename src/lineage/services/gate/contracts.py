@@ -1,4 +1,4 @@
-"""ODCS v3.0.2 contract gate evaluation in block/warn/observe mode (WP-34, IA-5, IA-6)."""
+"""ODCS v3.0.2 contract gate evaluation in block/warn/observe mode (WP-34, IA-5, IA-6, D41)."""
 from __future__ import annotations
 
 from datetime import datetime, timezone
@@ -184,6 +184,7 @@ def evaluate_gate(
         return {
             "mode": mode,
             "result": "unavailable",
+            "hard_block": False,
             "reasons": ["lineage check unavailable"],
             "violations": [],
             "latent_paths": [],
@@ -205,6 +206,7 @@ def evaluate_gate(
         return {
             "mode": mode,
             "result": "unavailable",
+            "hard_block": False,
             "reasons": ["lineage check unavailable"],
             "violations": [],
             "latent_paths": [],
@@ -353,8 +355,15 @@ def evaluate_gate(
                 f"must_not_flow latent path ({lat.get('condition')}): {lat['from']} -> {lat['to']}"
             )
 
-    has_blocking = bool(blocked_items or mnf_violations)
-    if has_blocking:
+    # D41 (G1 amendment 4): an active must-not-flow violation blocks in every mode.
+    # The warn period protects against false positives on contract breaks; it does
+    # not apply to card data or personal data reaching a forbidden destination.
+    hard_block = bool(mnf_violations)
+    if hard_block:
+        result = "fail"
+        exit_code = 1
+    elif blocked_items:
+        # Contract breaks follow the mode: block fails, warn warns, observe records only.
         if mode == "block":
             result = "fail"
             exit_code = 1
@@ -374,6 +383,7 @@ def evaluate_gate(
     return {
         "mode": mode,
         "result": result,
+        "hard_block": hard_block,
         "reasons": reasons,
         "violations": [*blocked_items, *mnf_violations],
         "latent_paths": mnf_latent,

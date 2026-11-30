@@ -1307,6 +1307,7 @@
         gateResult: {
           mode: gateMode,
           result: "unavailable",
+          hard_block: false,
           reasons: ["lineage check unavailable"],
           qualityAssertions: [],
         },
@@ -1320,6 +1321,7 @@
         ],
         commentJson: {
           posted: stage === "proposed",
+          provider: "GitHubPRTwin (test stand-in inside the twin, not github.com)",
           message: "lineage check unavailable",
           conclusion: "neutral",
         },
@@ -1342,6 +1344,18 @@
         : repo + "/candidate-merged.json";
     const mergedStateMutated = stage === "merged";
 
+    // C1 at 3.1.0: the field and its readers, as signed in the oracle (change-replay.json, catalog.yaml).
+    const C1_ELEMENT = "kafka://otel-demo/orders#shipping_address.zip_code";
+    const C1_READERS = [
+      { urn: "postgres://astronomy-db/astronomy_db.accounting.shipping#zip_code", owner: "team-finance-data", tier: 3 },
+      { urn: "svc://otel-demo/shipping", owner: "team-fulfilment", tier: 2 },
+      { urn: "svc://otel-demo/frontend", owner: "team-web", tier: 1 },
+      { urn: "svc://otel-demo/load-generator", owner: "team-platform", tier: 3 },
+    ];
+    // Contract breaks follow the mode, as services/gate/contracts.py does:
+    // block -> fail, warn -> warn, observe -> pass (recorded as QUALITY_ASSERTION only).
+    const contractBreakResult = gateMode === "block" ? "fail" : gateMode === "warn" ? "warn" : "pass";
+    let hardBlock = false;
     let gateEval = "pass";
     let gateClass = "non_breaking";
     let reasons = ["No tier-1 contract violations detected."];
@@ -1371,55 +1385,65 @@
     } else if (changeCase === "c1_retype_candidate") {
       gateClass = "breaking";
       gateEval = "warn";
-      reasons = ["orders.contract.yaml: no confirmed/verified downstream readers for kafka://otel-demo/orders#zip_code (candidate only)"];
-      prBodyLines = ["Value Impact: kafka://otel-demo/orders#zip_code retyped (candidate reader only — does not block IA-5)"];
+      reasons = ["orders.contract.yaml: no confirmed/verified downstream readers for " + C1_ELEMENT + " (candidate only)"];
+      prBodyLines = ["Value Impact: " + C1_ELEMENT + " retyped (candidate readers only; never blocks, IA-5)"];
     } else if (changeCase === "must_not_flow") {
+      // D41 (G1 amendment 4): an active must-not-flow violation blocks in every gate mode.
       gateClass = "breaking";
       gateEval = "fail";
-      reasons = ["must_not_flow violation: svc://otel-demo/checkout#credit_card.cvv -> tbl://otel-demo/orders (active rule MNF-1)"];
+      hardBlock = true;
+      reasons = [
+        "must_not_flow violation: api://otel-demo/checkout/PlaceOrder/request#credit_card.credit_card_cvv -> kafka://otel-demo/orders (rule: card data never reaches the orders topic); blocks in every gate mode (D41)",
+      ];
       qualityAssertions = [
         {
           type: "QUALITY_ASSERTION",
           contract: "must-not-flow",
-          node: "tbl://otel-demo/orders",
+          node: "kafka://otel-demo/orders",
           result: "fail",
         },
       ];
-      prBodyLines = ["Hard-Zero Violation: credit_card.cvv -> orders (must_not_flow_violations == 1)"];
+      prBodyLines = ["Must-not-flow violation: credit_card.credit_card_cvv -> kafka://otel-demo/orders. Merge blocked in every gate mode (D41)."];
     } else {
       // c1_retype_confirmed
       gateClass = "breaking";
       if (versionBumped) {
         gateEval = "pass";
-        reasons = ["orders.contract.yaml: version bumped for kafka://otel-demo/orders#zip_code"];
+        reasons = ["orders.contract.yaml: version bumped for " + C1_ELEMENT];
       } else if (signOffs) {
         gateEval = "pass";
-        reasons = ["orders.contract.yaml: signed off by all reader owners for kafka://otel-demo/orders#zip_code"];
+        reasons = ["orders.contract.yaml: signed off by all reader owners for " + C1_ELEMENT];
       } else {
-        gateEval = "fail";
+        gateEval = contractBreakResult;
         reasons = [
-          "orders.contract.yaml (BACKWARD): tier-1 retyped on kafka://otel-demo/orders#zip_code affects 2 confirmed reader(s) without version bump or sign-off",
+          "orders.contract.yaml (BACKWARD): tier-1 retyped on " + C1_ELEMENT + " affects " + C1_READERS.length +
+            " confirmed readers without version bump or sign-off" +
+            (gateMode === "observe" ? " (observe mode: recorded only)" : gateMode === "warn" ? " (warn mode: reported, not blocked)" : ""),
         ];
+        // The real gate records the failure in every mode, even when it does not block.
         qualityAssertions = [
           {
             type: "QUALITY_ASSERTION",
             contract: "orders.contract",
             compatibility: "BACKWARD",
-            node: "kafka://otel-demo/orders#zip_code",
+            node: C1_ELEMENT,
             result: "fail",
-            reader: "svc://otel-demo/accounting",
+            reader: C1_READERS[0].urn,
           },
         ];
       }
       prBodyLines = [
-        "Value Impact: kafka://otel-demo/orders#zip_code (int32 -> string) -> svc://otel-demo/accounting [confirmed, team-accounting] | this is wrong (svc://otel-demo/checkout | PRODUCES | kafka://otel-demo/orders)",
+        "Value Impact: " + C1_ELEMENT + " (int32 -> string) -> " +
+          C1_READERS.map(function (r) { return r.urn + " [confirmed, " + r.owner + ", tier " + r.tier + "]"; }).join("; "),
+        "this is wrong: svc://otel-demo/checkout | PRODUCES | kafka://otel-demo/orders",
         "Row-Set Impact: none",
       ];
     }
 
-    const mergeBlocked = gateMode === "block" && gateEval === "fail";
+    // Same rule as services/pr_bot: block mode fails on "fail"; a must-not-flow hard block fails in any mode (D41).
+    const mergeBlocked = gateEval === "fail" && (gateMode === "block" || hardBlock);
     const exitCode = mergeBlocked ? 1 : 0;
-    const conclusion = mergeBlocked ? "failure" : gateEval === "warn" || (gateEval === "fail" && gateMode !== "block") ? "neutral" : "success";
+    const conclusion = mergeBlocked ? "failure" : gateEval === "warn" ? "neutral" : "success";
 
     const disputeResult = disputed
       ? {
@@ -1428,7 +1452,9 @@
           effectiveState: "candidate",
           confidence: 0.5,
           reconcilerReason: "disagreeing",
-          routedOwner: "team-platform",
+          // The owner of what the edge writes to (doc 10; services/pr_bot/dispute.py): the orders topic.
+          ownerNode: "kafka://otel-demo/orders",
+          routedOwner: "team-payments",
         }
       : null;
 
@@ -1447,12 +1473,14 @@
       gateResult: {
         mode: gateMode,
         result: gateEval,
+        hard_block: hardBlock,
         reasons: reasons,
         qualityAssertions: qualityAssertions,
       },
       alerts: [],
       commentJson: {
         posted: stage === "proposed",
+        provider: "GitHubPRTwin (test stand-in inside the twin, not github.com)",
         message: prBodyLines.join("\n"),
         conclusion: conclusion,
       },

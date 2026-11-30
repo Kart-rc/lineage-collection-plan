@@ -786,7 +786,7 @@ process.stdout.write(JSON.stringify(results));
 
 
 def test_simulator_merged_must_not_flow_block() -> None:
-    """Merged stage with must_not_flow violation in block mode returns exitCode 1 and mergeBlocked true."""
+    """An active must_not_flow violation blocks in every gate mode (D41, G1 amendment 4); fail-open still wins."""
     node_script = f"""
 const core = require({json.dumps(str(CORE_JS))});
 process.stdout.write(JSON.stringify({{
@@ -795,6 +795,9 @@ process.stdout.write(JSON.stringify({{
   }}),
   mergedWarnMnf: core.simulatePipeline({{
     stage: "merged", health: "healthy", gateMode: "warn", changeCase: "must_not_flow"
+  }}),
+  mergedObserveMnf: core.simulatePipeline({{
+    stage: "merged", health: "healthy", gateMode: "observe", changeCase: "must_not_flow"
   }}),
   mergedUnavailBlockMnf: core.simulatePipeline({{
     stage: "merged", health: "unavailable", gateMode: "block", changeCase: "must_not_flow"
@@ -806,8 +809,10 @@ process.stdout.write(JSON.stringify({{
     assert out["mergedBlockMnf"]["exitCode"] == 1
     assert out["mergedBlockMnf"]["mergeBlocked"] is True
     assert out["mergedBlockMnf"]["conclusion"] == "failure"
-    assert out["mergedWarnMnf"]["exitCode"] == 0
-    assert out["mergedWarnMnf"]["mergeBlocked"] is False
+    for key in ("mergedWarnMnf", "mergedObserveMnf"):
+        assert out[key]["exitCode"] == 1
+        assert out[key]["mergeBlocked"] is True
+        assert out[key]["gateResult"]["hard_block"] is True
     assert out["mergedUnavailBlockMnf"]["exitCode"] == 0
     assert out["mergedUnavailBlockMnf"]["mergeBlocked"] is False
 
@@ -1136,3 +1141,27 @@ Promise.resolve().then(() => {{
     assert out["hasBraceGlobInYaml"] is True
     assert out["prTargetVal"] == "twin"
     assert out["prArtifactVal"] == "fixtures/otel-demo-3.1.0/dbt/target/manifest.json"
+
+
+def test_simulator_matches_gate_labels_oracle_readers_and_dispute_owner() -> None:
+    """Contract breaks follow the mode like services/gate; C1 lists the oracle's 4 readers; disputes go to the topic owner."""
+    node_script = f"""
+const core = require({json.dumps(str(CORE_JS))});
+const run = (mode, extra) => core.simulatePipeline(Object.assign({{
+  stage: "proposed", health: "healthy", gateMode: mode, changeCase: "c1_retype_confirmed"
+}}, extra || {{}}));
+process.stdout.write(JSON.stringify({{ observe: run("observe"), warn: run("warn"), block: run("block"),
+  disputed: run("warn", {{ disputed: true }}) }}));
+"""
+    out = _run_node(node_script)
+    assert [out[m]["gateResult"]["result"] for m in ("observe", "warn", "block")] == ["pass", "warn", "fail"]
+    assert [out[m]["mergeBlocked"] for m in ("observe", "warn", "block")] == [False, False, True]
+    assert out["observe"]["gateResult"]["qualityAssertions"], "observe mode still records the failure"
+    message = out["warn"]["commentJson"]["message"]
+    for reader in ("accounting.shipping#zip_code", "svc://otel-demo/shipping", "svc://otel-demo/frontend",
+                   "svc://otel-demo/load-generator"):
+        assert reader in message
+    assert "team-accounting" not in message and "team-finance-data" in message
+    assert "kafka://otel-demo/orders#shipping_address.zip_code" in message
+    assert out["disputed"]["disputeResult"]["routedOwner"] == "team-payments"
+    assert "not github.com" in out["warn"]["commentJson"]["provider"]

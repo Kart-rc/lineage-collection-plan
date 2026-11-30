@@ -82,3 +82,16 @@ Feature: A pull request shows what it breaks before it merges
     When an agent calls /impact with urn kafka://otel-demo/orders#items[].item.quantity and change retyped
     Then the response equals the downstream list for C11
     And the response validates against factory/specs/query-api/interfaces/openapi.yaml
+
+  @S-IA-11 @IA-5
+  Scenario Outline: A contract break follows the gate mode (D41)
+    Given the replay of C1, with confirmed readers and no version bump or sign-off
+    When the gate runs in <mode> mode
+    Then the gate result is <result> and the merge is <merge>
+    And one QUALITY_ASSERTION with result fail is recorded on kafka://otel-demo/orders#shipping_address.zip_code
+
+    Examples:
+      | mode    | result | merge       |
+      | observe | pass   | not blocked |
+      | warn    | warn   | not blocked |
+      | block   | fail   | blocked     |

@@ -54,4 +54,4 @@ The one step every onboarded repository runs. It validates .lineage.yaml, detect
 - **IN-1**: When a commit lands on a default branch, the system shall re-extract only the units whose content hash, input schema hash or extractor version changed. Scenarios: S-BC-03, S-IN-01.
 - **IN-7**: While a pull request is open, the system shall hold its static evidence in an overlay keyed by repository and PR number, invisible to production impact and RCA queries. Scenarios: S-BC-03, S-IN-08.
 - **IA-1**: When a pull request opens or updates in an onboarded repository, the system shall post an impact report within 5 minutes at the 95th percentile. Scenarios: S-BC-03, S-IA-07.
-- **IA-6**: If the lineage platform is unavailable, then the check shall pass with a "lineage check unavailable" comment and raise an alert. Scenarios: S-BC-04, S-IA-08.
+- **IA-6**: If the lineage platform is unavailable, then the check shall pass with a "lineage check unavailable" comment and raise an alert. Scenarios: S-BC-04, S-XC-09, S-IA-08.

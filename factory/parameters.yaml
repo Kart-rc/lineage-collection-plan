@@ -2,9 +2,10 @@
 # approved at gate G1). Requirement IDs refer to doc 06; decisions to doc 08.
 # Status: approved at gate G1, 28 November 2026 (factory/gates/G1-2026-11-28.md). Values marked "set at G1" were
 # undefined before this file. Version 1.1.0 adds release_gate, approved in G1 amendment 2 the same day
-# (factory/gates/G1-amendment-2-2026-11-28.md).
+# (factory/gates/G1-amendment-2-2026-11-28.md). Version 1.2.0 defines the gate modes and makes active must-not-flow
+# violations block in every mode, approved in G1 amendment 4 on 30 November (factory/gates/G1-amendment-4-2026-11-30.md).
 
-version: 1.1.0
+version: 1.2.0
 
 evidence:
   # Set by the evidence library, never by a collector (doc 03, step 1). db_span is new (D27): a database client span.
@@ -32,13 +33,20 @@ impact:
   pr_report_p95_minutes: 5      # IA-1
   replay_consumer_recall: 0.80  # IA-8: share of consumers that actually broke that the report lists
   gate:
-    initial_mode: warn          # block only after the warn period shows precision of blocked cases >= 0.95
+    modes:                      # D41 (G1 amendment 4); the same three values as the gate object in openapi.yaml
+      observe: contract breaks are evaluated and recorded as QUALITY_ASSERTION events; result pass; nothing asks for action
+      warn: contract breaks are reported in the PR comment; result warn; the merge is not blocked
+      block: contract breaks matching block_when fail the check (exit 1)
+    initial_mode: warn          # block only after the warn period shows precision of blocked cases >= 0.95; observe is optional, before warn
     block_when:                 # IA-5
       tier: 1
       edge_states: [confirmed, verified]
       change_kinds: [removed, renamed, retyped]
       unless: [version_bump, sign_off_from_reader_owners]
-    fail_open: true             # IA-6
+    must_not_flow:              # D41: the rules in golden-graph.json under must_not_flow
+      active_violation: block_in_every_mode   # fails the check in observe, warn and block alike; reported as hard_block
+      latent_path: warn                       # a path that exists only under a false condition is reported, never blocks
+    fail_open: true             # IA-6: an unreachable platform passes the check in every mode, must-not-flow included
 
 detect_resolve:
   alert_enrichment_p95_minutes: 2          # IR-1

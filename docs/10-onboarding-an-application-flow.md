@@ -64,7 +64,7 @@ Everything arrives on one topic in one format (evidence envelope v2). It goes th
 
 | Where | What you see | Bar | From |
 | --- | --- | --- | --- |
-| Your pull requests | An impact report: changed fields, their kind (renamed, retyped, removed…), the readers downstream with owner and tier, and a gate result | Within 5 minutes at p95 (IA-1). Warns first; blocks only tier 1 contract breaks (IA-5) | Wave 3 (WP-33 reports, WP-34 blocking) |
+| Your pull requests | An impact report: changed fields, their kind (renamed, retyped, removed…), the readers downstream with owner and tier, and a gate result | Within 5 minutes at p95 (IA-1). Contract breaks: recorded (observe) or warned first, blocked only for tier 1 (IA-5). Card or personal data reaching a forbidden destination is blocked from day one, in every mode (D41) | Wave 3 (WP-33 reports, WP-34 blocking) |
 | `/impact` API and agent tool | "What breaks if I change this field?", before a pull request exists | IA-9 | Wave 3 (WP-31) |
 | Alerts | A failing check arrives with the path upstream, the ranked causes and the blast radius | Within 2 minutes at p95 (IR-1) | Wave 4 (WP-42) |
 | `/upstream`, `/diff`, `/explain` | Lineage at any past time, what changed between two times or commits, and the evidence behind any edge | IN-5, IN-6, XC-2 | Wave 1 (WP-12, WP-13, WP-14) |
@@ -77,7 +77,7 @@ Everything arrives on one topic in one format (evidence envelope v2). It goes th
 | For | Most flows | Flows that move money, personal data or regulatory reporting |
 | Requires | Steps 0 to 4 | Steps 0 to 5 |
 | Accuracy | Scored per edge; tracked by sampled audits and the owner queue | Measured weekly against a signed golden graph: field-edge precision and recall at least 90% (BL-6). Service and topic edges from wave 1, field edges from wave 2 |
-| PR gate | Warns (wave 3) | May block tier 1 contract breaks, once the warn period shows at least 95% precision on the cases it would have blocked (wave 3) |
+| PR gate | Warns on contract breaks (wave 3); blocks must-not-flow violations from day one (D41) | May also block tier 1 contract breaks, once the warn period shows at least 95% precision on the cases it would have blocked (wave 3) |
 | Incidents | Ranked causes from the first failing check (wave 4) | The same, with accuracy measured on change and incident replays (wave 4) |
 
 ## Step by step

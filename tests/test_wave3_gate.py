@@ -1,6 +1,7 @@
 """Unit and contract tests for WP-34 contract gate and must-not-flow checks (src/lineage/services/gate/)."""
 from __future__ import annotations
 
+import pytest
 import json
 from pathlib import Path
 
@@ -311,3 +312,55 @@ def test_c2_openapi_only_dataset_rename_warns_without_blocking():
     )
     assert res_c10["result"] == "fail"
     assert res_c10["exit_code"] == 1
+
+
+def _leaking_snapshot():
+    """A graph snapshot with one active card-number leak into the orders topic."""
+    graph = BitemporalGraph()
+    engine = MergeEngine(graph=graph)
+    engine.ingest(
+        prepare_event(
+            {
+                "schemaVersion": "2",
+                "eventType": "EVIDENCE",
+                "eventTime": "2026-11-30T01:00:00Z",
+                "producer": "lineage-extractors/go-assembly@0.1.0",
+                "edge": {
+                    "type": "DERIVES",
+                    "from": {"namespace": "api://otel-demo", "name": "checkout/PlaceOrder/request"},
+                    "to": {"namespace": "kafka://otel-demo", "name": "orders"},
+                    "elements": [
+                        {"from": "credit_card.credit_card_number", "to": "card_leak", "class": "DIRECT", "subtype": "IDENTITY"}
+                    ],
+                },
+                "evidence": {"source": "ci_static", "observedAt": "2026-11-30T01:00:00Z", "rawRef": "repo://otel/checkout@abc#L1"},
+            }
+        ),
+        recorded_at="2026-11-30T01:00:00Z",
+    )
+    return graph.as_of("2026-11-30T01:00:00Z")
+
+
+@pytest.mark.parametrize("mode", ["observe", "warn", "block"])
+def test_d41_active_must_not_flow_blocks_in_every_mode(mode):
+    rules = json.loads((ROOT / "fixtures/otel-demo-3.1.0/golden-graph.json").read_text(encoding="utf-8"))["must_not_flow"]
+    res = evaluate_gate(changes=[], downstream=[], contracts=load_contracts(), must_not_flow_rules=rules,
+                        graph=_leaking_snapshot(), mode=mode)
+    assert res["result"] == "fail"
+    assert res["exit_code"] == 1
+    assert res["hard_block"] is True
+
+
+@pytest.mark.parametrize("mode", ["observe", "warn", "block"])
+def test_d41_latent_must_not_flow_path_warns_without_blocking(mode):
+    golden = json.loads((ROOT / "fixtures/otel-demo-3.1.0/golden-graph.json").read_text(encoding="utf-8"))
+    res = evaluate_gate(changes=[], downstream=[], contracts=load_contracts(), must_not_flow_rules=golden["must_not_flow"],
+                        graph=golden, flags={"flag://otel-demo/emitRawPii": "off"}, mode=mode)
+    assert res["result"] == "warn"
+    assert res["exit_code"] == 0
+    assert res["hard_block"] is False
+
+
+def test_d41_unavailable_platform_still_fails_open():
+    res = evaluate_gate(available=False, mode="observe")
+    assert res["result"] == "unavailable" and res["exit_code"] == 0 and res["hard_block"] is False
