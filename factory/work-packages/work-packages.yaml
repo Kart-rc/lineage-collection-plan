@@ -273,7 +273,7 @@ work_packages:
   depends: [WP-10, WP-11]
   scope: The one step every onboarded repository runs. It validates .lineage.yaml, detects units through registered extractors, hashes them, skips unchanged units, runs the rest under a deadline, emits envelope v2 to production or to the PR overlay, writes a unit manifest, and fails open. It ships a stub extractor and the conformance suite (D39).
   inputs: [factory/specs/build-collection/interfaces/extractor-plugin.md, factory/specs/build-collection/interfaces/lineage-repo.schema.json, factory/specs/build-collection/interfaces/unit-manifest.schema.json]
-  outputs: [planned:lineage-ci/ (CLI, GitHub Action wrapper, stub extractor, conformance suite)]
+  outputs: ["planned:lineage-ci/ (the CLI, the GitHub Action wrapper, the stub extractor and the conformance suite)"]
   must_hold:
     - The CLI is the product; the GitHub Action only calls it, so any CI system can run the same command
     - Never fails a build because of its own errors or an unreachable platform; only the contract gate may fail a build (IA-5)

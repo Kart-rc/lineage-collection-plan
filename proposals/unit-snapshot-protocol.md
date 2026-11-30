@@ -1,8 +1,8 @@
 # Complete unit snapshots and expression changes
 
 The user approved these directions with “approve all 4” on 28 November 2026.
-The candidate implements them; exact protected amendments remain prepared for
-human merge in the [G1 amendment](../factory/gates/proposed/G1-amendment-3-2026-11-28.md).
+The candidate implements them. The protected amendments merged in PR #8, and the
+[G1 amendment 3 record](../factory/gates/G1-amendment-3-2026-11-28.md) was signed on 30 November 2026 (D42).
 
 ## Complete unit transport
 

@@ -29,20 +29,40 @@ ENVELOPE = F("factory", "specs", "evidence", "interfaces", "envelope-v2.schema.j
 CHANGES = F("factory", "specs", "changes", "interfaces", "lineage-changes.schema.json")
 OPENAPI = F("factory", "specs", "query-api", "interfaces", "openapi.yaml")
 EXAMPLES = F("factory", "specs", "evidence", "examples")
-WEIGHTS = yaml.safe_load(open(F("factory", "parameters.yaml")))["evidence"]["weights"]
 MEASURABLE = re.compile(r"\d|signed|sign the|sign it", re.I)
 G4_SECTIONS = ["Decision", "Release", "Oracle", "Replay", "Floor", "Lost cases", "Hard zeros", "Timings", "Holdout",
                "Accuracy report", "Service levels declared held"]
 
 
+def _text(path):
+    with open(path, encoding="utf-8") as handle:
+        return handle.read()
+
+
+def _yaml(path):
+    return yaml.safe_load(_text(path))
+
+
+def _json(path):
+    return json.loads(_text(path))
+
+
+def _write(path, text):
+    with open(path, "w", encoding="utf-8") as handle:
+        handle.write(text)
+
+
+WEIGHTS = _yaml(F("factory", "parameters.yaml"))["evidence"]["weights"]
+
+
 # ---------------------------------------------------------------- loading
 def load():
-    reqs = yaml.safe_load(open(F("factory", "specs", "requirements.yaml")))["requirements"]
-    wps = yaml.safe_load(open(F("factory", "work-packages", "work-packages.yaml")))
+    reqs = _yaml(F("factory", "specs", "requirements.yaml"))["requirements"]
+    wps = _yaml(F("factory", "work-packages", "work-packages.yaml"))
     scen = []
     for path in sorted(glob.glob(F("factory", "specs", "*", "scenarios", "visible", "*.feature"))):
         tags, title, body = [], None, []
-        for line in open(path, encoding="utf-8"):
+        for line in _text(path).splitlines(keepends=True):
             s = line.strip()
             if s.startswith("@"):
                 tags = s.split()
@@ -92,7 +112,7 @@ def evidence_event(edge_from, edge_to, etype, source, at, rawref, elements=None,
 
 def golden_events():
     """Every golden field edge, flag-gated edge and flag edge, as an envelope v2 EVIDENCE event."""
-    g = json.load(open(os.path.join(FIX, "golden-graph.json")))
+    g = _json(os.path.join(FIX, "golden-graph.json"))
     commit = g["source"]["commit"]
     at = "2026-11-27T12:00:00Z"
     events = []
@@ -122,8 +142,8 @@ def golden_events():
 def run_events():
     """Check results and change events from the 27 November run, as QUALITY_ASSERTION and CHANGE_EVENT."""
     out = []
-    checks = {c["id"]: c for c in yaml.safe_load(open(os.path.join(FIX, "checks.yaml")))["checks"]}
-    run = json.load(open(os.path.join(FIX, "capture-2026-11-27", "checks-run.json")))
+    checks = {c["id"]: c for c in _yaml(os.path.join(FIX, "checks.yaml"))["checks"]}
+    run = _json(os.path.join(FIX, "capture-2026-11-27", "checks-run.json"))
     for w in run["windows"]:
         if w["failed"] is None:
             continue
@@ -137,7 +157,7 @@ def run_events():
         out.append(("check result", {"schemaVersion": "2", "eventType": "QUALITY_ASSERTION", "eventTime": a["window"]["end"],
                                      "producer": "lineage-collectors/checks@0.1.0", "assertion": a}))
     for path in sorted(glob.glob(os.path.join(FIX, "capture-*", "change-events*.jsonl"))):
-        for line in open(path):
+        for line in _text(path).splitlines(keepends=True):
             e = json.loads(line)
             if e["kind"] == "run_marker":
                 continue
@@ -148,7 +168,7 @@ def run_events():
 
 
 def runtime_examples():
-    obs = json.load(open(os.path.join(FIX, "capture-2026-11-27", "observed-edges.json")))
+    obs = _json(os.path.join(FIX, "capture-2026-11-27", "observed-edges.json"))
     at = "2026-11-27T14:17:00Z"
     out = []
     for d in obs["database"]:
@@ -265,9 +285,16 @@ def check(write=False):
             errors.append(f"{r} is traced by no visible scenario")
 
     # owners and tiers: every golden node has one (WP-01, WP-17)
-    cat = yaml.safe_load(open(os.path.join(FIX, "catalog.yaml")))
-    svcs, dsets, flags = set(cat.get("services") or {}), set(cat.get("datasets") or {}), set(cat.get("flags") or {})
-    gg = json.load(open(os.path.join(FIX, "golden-graph.json"))); gd = json.load(open(os.path.join(FIX, "dbt", "golden-dbt.json")))
+    cat = _yaml(os.path.join(FIX, "catalog.yaml"))
+    OWNER = re.compile(r"^team-[a-z0-9-]+$")
+    def complete(entry):
+        return isinstance(entry, dict) and bool(OWNER.match(str(entry.get("owner") or ""))) and entry.get("tier") in (1, 2, 3)
+    for section in ("services", "datasets", "flags"):
+        for key, entry in (cat.get(section) or {}).items():
+            if not complete(entry):
+                errors.append(f"catalog.yaml {section}.{key}: needs an owner matching ^team-[a-z0-9-]+$ and a tier of 1, 2 or 3")
+    svcs, dsets, flags = ({k for k, v in (cat.get(s) or {}).items() if complete(v)} for s in ("services", "datasets", "flags"))
+    gg = _json(os.path.join(FIX, "golden-graph.json")); gd = _json(os.path.join(FIX, "dbt", "golden-dbt.json"))
     nodes = set(gd["datasets"])
     for k in ["service_edges", "field_edges", "gated_field_edges", "flag_edges"]:
         for e in gg[k]:
@@ -286,8 +313,8 @@ def check(write=False):
         errors.append(f"golden node without owner and tier in catalog.yaml: {n}")
 
     # interfaces
-    env = json.load(open(ENVELOPE)); jsonschema.Draft202012Validator.check_schema(env)
-    chg = json.load(open(CHANGES)); jsonschema.Draft202012Validator.check_schema(chg)
+    env = _json(ENVELOPE); jsonschema.Draft202012Validator.check_schema(env)
+    chg = _json(CHANGES); jsonschema.Draft202012Validator.check_schema(chg)
     V = jsonschema.Draft202012Validator(env, format_checker=jsonschema.FormatChecker())
     VC = jsonschema.Draft202012Validator(chg, format_checker=jsonschema.FormatChecker())
     good = golden_events() + run_events() + runtime_examples()
@@ -305,24 +332,28 @@ def check(write=False):
         errors.append(f"lineage.changes rejects its example: {err.message[:160]}")
     # build collection: onboarding file and unit manifest (XC-7, XC-8, D39)
     BC = F("factory", "specs", "build-collection", "interfaces")
-    if os.path.exists(os.path.join(BC, "lineage-repo.schema.json")):
-        repo_schema = json.load(open(os.path.join(BC, "lineage-repo.schema.json"))); jsonschema.Draft202012Validator.check_schema(repo_schema)
-        jsonschema.Draft202012Validator.check_schema(json.load(open(os.path.join(BC, "unit-manifest.schema.json"))))
+    missing_bc = [n for n in ("lineage-repo.schema.json", "unit-manifest.schema.json", "extractor-plugin.md")
+                  if not os.path.exists(os.path.join(BC, n))]
+    for n in missing_bc:
+        errors.append(f"build-collection interface missing: {n}")
+    if not missing_bc:
+        repo_schema = _json(os.path.join(BC, "lineage-repo.schema.json")); jsonschema.Draft202012Validator.check_schema(repo_schema)
+        jsonschema.Draft202012Validator.check_schema(_json(os.path.join(BC, "unit-manifest.schema.json")))
         VR = jsonschema.Draft202012Validator(repo_schema)
         good_on = sorted(glob.glob(os.path.join(FIX, "onboarding", "*.lineage.yaml")))
         bad_on = sorted(glob.glob(os.path.join(FIX, "onboarding", "invalid", "*.lineage.yaml")))
         for f in good_on:
-            for err in VR.iter_errors(yaml.safe_load(open(f))):
+            for err in VR.iter_errors(_yaml(f)):
                 errors.append(f"onboarding example rejected: {os.path.basename(f)}: {err.message[:120]}")
         for f in bad_on:
-            if VR.is_valid(yaml.safe_load(open(f))):
+            if VR.is_valid(_yaml(f)):
                 errors.append(f"invalid onboarding file accepted: {os.path.basename(f)}")
-        if not os.path.exists(os.path.join(BC, "extractor-plugin.md")):
-            errors.append("extractor plugin contract missing")
         notes.append(f"onboarding: {len(good_on)} examples valid, {len(bad_on)} invalid files checked")
     # release gate G4 (D40): the numbers, the record template, and every G4 record complete
-    rg = yaml.safe_load(open(F("factory", "parameters.yaml"))).get("release_gate")
-    if rg is not None:
+    rg = _yaml(F("factory", "parameters.yaml")).get("release_gate")
+    if rg is None:
+        errors.append("parameters.yaml has no release_gate section (required since version 1.1.0, D40)")
+    else:
         for k in ["unit", "baseline", "first_release", "replay", "accuracy", "timings", "hard_zero", "holdout_required_for", "applies_from"]:
             if k not in rg:
                 errors.append(f"release_gate is missing {k}")
@@ -339,16 +370,19 @@ def check(write=False):
         if not os.path.exists(tpl):
             errors.append("G4 record template factory/gates/templates/G4-release.md is missing")
         for path in ([tpl] if os.path.exists(tpl) else []) + records:
-            heads = {m.strip() for m in re.findall(r"^## (.+)$", open(path, encoding="utf-8").read(), re.M)}
+            heads = {m.strip() for m in re.findall(r"^## (.+)$", _text(path), re.M)}
             for h in G4_SECTIONS:
                 if h not in heads:
                     errors.append(f"{os.path.relpath(path, ROOT)} lacks the section '{h}'")
-        notes.append(f"release gate: {len(rg['hard_zero'])} hard zeros, {len(rg['timings']['requirements'])} timed requirements, "
+        notes.append(f"release gate: {len(rg.get('hard_zero') or {})} hard zeros, "
+                     f"{len((rg.get('timings') or {}).get('requirements') or [])} timed requirements, "
                      f"template with {len(G4_SECTIONS)} required sections; G4 records: {len(records) or 'none yet'}")
-    api = yaml.safe_load(open(OPENAPI))
+    api = _yaml(OPENAPI)
     # gate modes (D41): parameters and the API contract name the same modes; must-not-flow blocks in every mode
-    gate_params = (yaml.safe_load(open(F("factory", "parameters.yaml"))).get("impact") or {}).get("gate") or {}
-    if "modes" in gate_params:
+    gate_params = (_yaml(F("factory", "parameters.yaml")).get("impact") or {}).get("gate") or {}
+    if "modes" not in gate_params:
+        errors.append("parameters.yaml impact.gate has no modes (required since version 1.2.0, D41)")
+    else:
         try:
             api_modes = api["components"]["schemas"]["ImpactReport"]["properties"]["gate"]["properties"]["mode"]["enum"]
         except (KeyError, TypeError):
@@ -378,10 +412,10 @@ def check(write=False):
         for what, e in good:
             picks.setdefault(what, e)
         for what, e in picks.items():
-            json.dump(e, open(os.path.join(EXAMPLES, what.replace(" ", "-") + ".json"), "w"), indent=1)
+            _write(os.path.join(EXAMPLES, what.replace(" ", "-") + ".json"), json.dumps(e, indent=1))
         for what, e in invalid_examples():
-            json.dump(e, open(os.path.join(EXAMPLES, "invalid", re.sub(r"[^a-z0-9]+", "-", what.lower()).strip("-") + ".json"), "w"), indent=1)
-        json.dump(ce, open(F("factory", "specs", "changes", "example-condition-activated.json"), "w"), indent=1)
+            _write(os.path.join(EXAMPLES, "invalid", re.sub(r"[^a-z0-9]+", "-", what.lower()).strip("-") + ".json"), json.dumps(e, indent=1))
+        _write(F("factory", "specs", "changes", "example-condition-activated.json"), json.dumps(ce, indent=1))
 
     print(f"requirements {len(rid)}: served {sum(1 for r in rid if served.get(r))}, traced by a visible scenario {sum(1 for r in rid if traced.get(r))}")
     print(f"work packages {len(W)}: done-when lines {sum(len(w['done_when']) for w in W)}, all measurable: {not any('not measurable' in e for e in errors)}")
@@ -428,9 +462,9 @@ def render(reqs, W, served, traced, scen):
                  "- `python3 code/spec_pack.py --check` reports 0 errors", "", "## Fixtures", ""] + \
                 ([f"- `{x}`" for x in w["fixtures"]] or ["- none"]) + ["", "## Requirements", ""] + \
                 [f"- **{r}**: {rtext[r]}" + (f" Scenarios: {', '.join(s[1:] for s in traced.get(r, []))}." if traced.get(r) else "") for r in w["serves"]] + [""]
-        open(os.path.join(outdir, name), "w").write("\n".join(lines))
+        _write(os.path.join(outdir, name), "\n".join(lines))
         index.append(f"| [{w['id']}]({name}) | {w['name']} | {w['wave']} | {w['level']} | {', '.join(w['serves']) or '-'} | {', '.join(w['depends']) or '-'} | {len(w['done_when'])} |")
-    open(os.path.join(outdir, "README.md"), "w").write("\n".join(index) + "\n")
+    _write(os.path.join(outdir, "README.md"), "\n".join(index) + "\n")
     caps = defaultdict(list)
     for r in reqs:
         caps[r["capability"]].append(r)
@@ -440,7 +474,7 @@ def render(reqs, W, served, traced, scen):
                  "| Id | Requirement | Verified by | Work packages | Visible scenarios |", "| --- | --- | --- | --- | --- |"]
         for r in rs:
             lines.append(f"| {r['id']} | {r['text']} | {r['verified_by']} | {', '.join(served.get(r['id'], []))} | {', '.join(s[1:] for s in traced.get(r['id'], []))} |")
-        open(F("factory", "specs", cap, "requirements.md"), "w").write("\n".join(lines) + "\n")
+        _write(F("factory", "specs", cap, "requirements.md"), "\n".join(lines) + "\n")
 
 
 if __name__ == "__main__":

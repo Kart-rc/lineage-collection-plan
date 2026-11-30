@@ -334,18 +334,18 @@ footer { margin-top: 56px; padding-top: 16px; border-top: 1px solid var(--line);
     <div class="verdict">
       <div class="verdict-main">
         <div class="verdict-word">Ready<span>.</span></div>
-        <p>We have what the build needs: a real multi-service system to build against, a verified truth to grade every build, 40 decisions, and for every work package acceptance criteria a harness can check.</p>
+        <p>We have what the build needs: a real multi-service system to build against, a verified truth to grade every build, 42 decisions, and for every work package acceptance criteria a harness can check.</p>
         <p class="muted small">What we don't have yet belongs to later stages: our own data products, access to them, and the cloud stage environment. Each is scheduled, and none blocks the start. The spec pack was approved at gate G1 on 28 November; the golden graph was signed at gate G3 the same day. Builds can now be graded against it.</p>
       </div>
       <div class="lanes">
-        <div class="lane s-have"><b>Ready now</b><p>The reference system and its golden graph (89 citations checked against source), the twin, 40 decisions, and the spec pack, approved at G1 on 28 November together with ADR-002 (Neptune): measurable done-when for all 40 work packages, interfaces as schemas, visible scenarios.</p></div>
-        <div class="lane"><b style="color:var(--gate)">Needs you</b><p>Have someone who does not build write the holdout cases, outside this repository. G1, its two amendments and G3 are signed; the release gate G4 now has rules.</p></div>
+        <div class="lane s-have"><b>Ready now</b><p>The reference system and its golden graph (89 citations checked against source), the twin, 42 decisions, and the spec pack, approved at G1 on 28 November together with ADR-002 (Neptune): measurable done-when for all 40 work packages, interfaces as schemas, visible scenarios.</p></div>
+        <div class="lane"><b style="color:var(--gate)">Needs you</b><p>Have someone who does not build write the holdout cases, outside this repository. G1, its four amendments and G3 are signed; the release gate G4 now has rules.</p></div>
         <div class="lane"><b class="muted">Comes later</b><p>Pick our second slice in wave 1. Then access to its code and warehouse, a Neptune stage instance, and model access for private repositories.</p></div>
       </div>
     </div>
     <div class="facts" aria-label="Key facts">
-      <div class="fact"><strong>40</strong><span>decisions: 26 from evidence, 7 by you, 7 approved by you at gate G1</span></div>
-      <div class="fact"><strong>40 / 40</strong><span>work packages with measurable done-when; 104 checks in all</span></div>
+      <div class="fact"><strong>42</strong><span>decisions: 26 from evidence, 7 by you, 9 approved by you at gate G1</span></div>
+      <div class="fact"><strong>40 / 40</strong><span>work packages with measurable done-when; 110 checks in all</span></div>
       <div class="fact"><strong>18 / 18</strong><span>connections seen in the running system are in the golden graph</span></div>
       <div class="fact"><strong>8 / 10</strong><span>injected incidents caught within 2 minutes, the true cause ranked first in all 8</span></div>
     </div>
@@ -551,7 +551,7 @@ python3 code/run_checks.py &lt;capture&gt; fixtures/otel-demo-3.1.0 --events fix
   <section id="asks" aria-labelledby="h-asks">
     <div class="sec-head"><div class="eyebrow">What happens next</div><h2 id="h-asks">G1 and G3 are signed; wave 0 is under way</h2></div>
     <div class="asks">
-      <div class="ask"><span class="when">Done 28 November · gate G1</span><b>Spec pack and ADR-002 approved</b><p>Approved as merged to main in <code>b86111d</code>: the constitution, parameters, 41 requirements, interfaces and done-when for 39 work packages, with ADR-002 (Neptune). Amendment 1, approved the same day, adds build-time collection: one <code>lineage-ci</code> step and one <code>.lineage.yaml</code> file per repository (WP-18). Records in <code>factory/gates/</code>.</p></div>
+      <div class="ask"><span class="when">Done 28 November · gate G1</span><b>Spec pack and ADR-002 approved</b><p>Approved as merged to main in <code>b86111d</code>: the constitution, parameters, 41 requirements, interfaces and done-when for 39 work packages, with ADR-002 (Neptune). Amendment 1, approved the same day, adds build-time collection: one <code>lineage-ci</code> step and one <code>.lineage.yaml</code> file per repository (WP-18), which brings the totals to 43 requirements and 40 work packages. Amendments 2 to 4 add the release gate G4, complete-unit snapshots, and the PR gate modes with must-not-flow blocking in every mode. Records in <code>factory/gates/</code>.</p></div>
       <div class="ask"><span class="when">Done 28 November · gate G3</span><b>Golden graph signed</b><p>23 service edges, 36 field edges, 8 flag-gated and 20 flag edges on the demo, plus 35 for the dbt model, and the visible corpora, each file pinned by hash. Record: <code>factory/gates/G3-2026-11-28.md</code>.</p></div>
       <div class="ask"><span class="when">During wave 0 · WP-02</span><b>Name the holdout authors</b><p>Someone who does not build writes at least 7 changes and 7 incidents outside this repository, including changes made close together (D38).</p></div>
       <div class="ask"><span class="when">During wave 1</span><b>Choose slice 2</b><p>One of our data products, ideally one that crosses a service, a stream and Snowflake or Databricks. Then arrange access to its repositories and warehouse.</p></div>
