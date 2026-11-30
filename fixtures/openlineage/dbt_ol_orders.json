@@ -1,0 +1,287 @@
+[
+  {
+    "eventType": "COMPLETE",
+    "eventTime": "2026-11-27T14:21:00Z",
+    "run": {
+      "runId": "9f6b1c80-1a2b-4c3d-9e4f-000000000101"
+    },
+    "job": {
+      "namespace": "dbt://otel_orders",
+      "name": "model.otel_orders.stg_orders"
+    },
+    "inputs": [
+      {
+        "namespace": "postgres://astronomy-db",
+        "name": "astronomy_db.accounting.order"
+      }
+    ],
+    "outputs": [
+      {
+        "namespace": "postgres://astronomy-db",
+        "name": "astronomy_db.analytics_staging.stg_orders",
+        "facets": {
+          "columnLineage": {
+            "_producer": "https://github.com/OpenLineage/OpenLineage/tree/1.24.0/integration/dbt",
+            "_schemaURL": "https://openlineage.io/spec/facets/1-2-0/ColumnLineageDatasetFacet.json#/$defs/ColumnLineageDatasetFacet",
+            "fields": {
+              "order_id": {
+                "inputFields": [
+                  {
+                    "namespace": "postgres://astronomy-db",
+                    "name": "astronomy_db.accounting.order",
+                    "field": "order_id",
+                    "transformations": [
+                      {"type": "DIRECT", "subtype": "IDENTITY", "masking": false}
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    ],
+    "producer": "https://github.com/OpenLineage/OpenLineage/tree/1.24.0/integration/dbt",
+    "schemaURL": "https://openlineage.io/spec/1-0-2/OpenLineage.json#/$defs/RunEvent"
+  },
+  {
+    "eventType": "COMPLETE",
+    "eventTime": "2026-11-27T14:21:05Z",
+    "run": {
+      "runId": "9f6b1c80-1a2b-4c3d-9e4f-000000000102"
+    },
+    "job": {
+      "namespace": "dbt://otel_orders",
+      "name": "model.otel_orders.stg_order_items"
+    },
+    "inputs": [
+      {
+        "namespace": "postgres://astronomy-db",
+        "name": "astronomy_db.accounting.orderitem"
+      }
+    ],
+    "outputs": [
+      {
+        "namespace": "postgres://astronomy-db",
+        "name": "astronomy_db.analytics_staging.stg_order_items",
+        "facets": {
+          "columnLineage": {
+            "_producer": "https://github.com/OpenLineage/OpenLineage/tree/1.24.0/integration/dbt",
+            "_schemaURL": "https://openlineage.io/spec/facets/1-2-0/ColumnLineageDatasetFacet.json#/$defs/ColumnLineageDatasetFacet",
+            "fields": {
+              "order_id": {
+                "inputFields": [
+                  {
+                    "namespace": "postgres://astronomy-db",
+                    "name": "astronomy_db.accounting.orderitem",
+                    "field": "order_id",
+                    "transformations": [{"type": "DIRECT", "subtype": "IDENTITY", "masking": false}]
+                  }
+                ]
+              },
+              "product_id": {
+                "inputFields": [
+                  {
+                    "namespace": "postgres://astronomy-db",
+                    "name": "astronomy_db.accounting.orderitem",
+                    "field": "product_id",
+                    "transformations": [{"type": "DIRECT", "subtype": "IDENTITY", "masking": false}]
+                  }
+                ]
+              },
+              "quantity": {
+                "inputFields": [
+                  {
+                    "namespace": "postgres://astronomy-db",
+                    "name": "astronomy_db.accounting.orderitem",
+                    "field": "quantity",
+                    "transformations": [{"type": "DIRECT", "subtype": "IDENTITY", "masking": false}]
+                  }
+                ]
+              },
+              "currency_code": {
+                "inputFields": [
+                  {
+                    "namespace": "postgres://astronomy-db",
+                    "name": "astronomy_db.accounting.orderitem",
+                    "field": "item_cost_currency_code",
+                    "transformations": [{"type": "DIRECT", "subtype": "IDENTITY", "masking": false}]
+                  }
+                ]
+              },
+              "item_cost": {
+                "inputFields": [
+                  {
+                    "namespace": "postgres://astronomy-db",
+                    "name": "astronomy_db.accounting.orderitem",
+                    "field": "item_cost_units",
+                    "transformations": [{"type": "DIRECT", "subtype": "TRANSFORMATION", "description": "item_cost_units + item_cost_nanos / 1e9", "masking": false}]
+                  },
+                  {
+                    "namespace": "postgres://astronomy-db",
+                    "name": "astronomy_db.accounting.orderitem",
+                    "field": "item_cost_nanos",
+                    "transformations": [{"type": "DIRECT", "subtype": "TRANSFORMATION", "description": "item_cost_units + item_cost_nanos / 1e9", "masking": false}]
+                  }
+                ]
+              },
+              "line_total": {
+                "inputFields": [
+                  {
+                    "namespace": "postgres://astronomy-db",
+                    "name": "astronomy_db.accounting.orderitem",
+                    "field": "item_cost_units",
+                    "transformations": [{"type": "DIRECT", "subtype": "TRANSFORMATION", "description": "(item_cost_units + item_cost_nanos / 1e9) * quantity", "masking": false}]
+                  },
+                  {
+                    "namespace": "postgres://astronomy-db",
+                    "name": "astronomy_db.accounting.orderitem",
+                    "field": "item_cost_nanos",
+                    "transformations": [{"type": "DIRECT", "subtype": "TRANSFORMATION", "description": "(item_cost_units + item_cost_nanos / 1e9) * quantity", "masking": false}]
+                  },
+                  {
+                    "namespace": "postgres://astronomy-db",
+                    "name": "astronomy_db.accounting.orderitem",
+                    "field": "quantity",
+                    "transformations": [{"type": "DIRECT", "subtype": "TRANSFORMATION", "description": "(item_cost_units + item_cost_nanos / 1e9) * quantity", "masking": false}]
+                  }
+                ]
+              }
+            },
+            "dataset": [
+              {
+                "namespace": "postgres://astronomy-db",
+                "name": "astronomy_db.accounting.orderitem",
+                "field": "quantity",
+                "transformations": [
+                  {"type": "INDIRECT", "subtype": "FILTER", "description": "quantity > 0", "masking": false}
+                ]
+              }
+            ]
+          }
+        }
+      }
+    ],
+    "producer": "https://github.com/OpenLineage/OpenLineage/tree/1.24.0/integration/dbt",
+    "schemaURL": "https://openlineage.io/spec/1-0-2/OpenLineage.json#/$defs/RunEvent"
+  },
+  {
+    "eventType": "COMPLETE",
+    "eventTime": "2026-11-27T14:21:10Z",
+    "run": {
+      "runId": "9f6b1c80-1a2b-4c3d-9e4f-000000000103"
+    },
+    "job": {
+      "namespace": "dbt://otel_orders",
+      "name": "model.otel_orders.stg_shipping"
+    },
+    "inputs": [
+      {
+        "namespace": "postgres://astronomy-db",
+        "name": "astronomy_db.accounting.shipping"
+      }
+    ],
+    "outputs": [
+      {
+        "namespace": "postgres://astronomy-db",
+        "name": "astronomy_db.analytics_staging.stg_shipping",
+        "facets": {
+          "columnLineage": {
+            "_producer": "https://github.com/OpenLineage/OpenLineage/tree/1.24.0/integration/dbt",
+            "_schemaURL": "https://openlineage.io/spec/facets/1-2-0/ColumnLineageDatasetFacet.json#/$defs/ColumnLineageDatasetFacet",
+            "fields": {
+              "shipping_tracking_id": {"inputFields": [{"namespace": "postgres://astronomy-db", "name": "astronomy_db.accounting.shipping", "field": "shipping_tracking_id", "transformations": [{"type": "DIRECT", "subtype": "IDENTITY", "masking": false}]}]},
+              "shipping_cost_currency_code": {"inputFields": [{"namespace": "postgres://astronomy-db", "name": "astronomy_db.accounting.shipping", "field": "shipping_cost_currency_code", "transformations": [{"type": "DIRECT", "subtype": "IDENTITY", "masking": false}]}]},
+              "shipping_cost_units": {"inputFields": [{"namespace": "postgres://astronomy-db", "name": "astronomy_db.accounting.shipping", "field": "shipping_cost_units", "transformations": [{"type": "DIRECT", "subtype": "IDENTITY", "masking": false}]}]},
+              "shipping_cost_nanos": {"inputFields": [{"namespace": "postgres://astronomy-db", "name": "astronomy_db.accounting.shipping", "field": "shipping_cost_nanos", "transformations": [{"type": "DIRECT", "subtype": "IDENTITY", "masking": false}]}]},
+              "street_address": {"inputFields": [{"namespace": "postgres://astronomy-db", "name": "astronomy_db.accounting.shipping", "field": "street_address", "transformations": [{"type": "DIRECT", "subtype": "IDENTITY", "masking": false}]}]},
+              "city": {"inputFields": [{"namespace": "postgres://astronomy-db", "name": "astronomy_db.accounting.shipping", "field": "city", "transformations": [{"type": "DIRECT", "subtype": "IDENTITY", "masking": false}]}]},
+              "state": {"inputFields": [{"namespace": "postgres://astronomy-db", "name": "astronomy_db.accounting.shipping", "field": "state", "transformations": [{"type": "DIRECT", "subtype": "IDENTITY", "masking": false}]}]},
+              "country": {"inputFields": [{"namespace": "postgres://astronomy-db", "name": "astronomy_db.accounting.shipping", "field": "country", "transformations": [{"type": "DIRECT", "subtype": "IDENTITY", "masking": false}]}]},
+              "zip_code": {"inputFields": [{"namespace": "postgres://astronomy-db", "name": "astronomy_db.accounting.shipping", "field": "zip_code", "transformations": [{"type": "DIRECT", "subtype": "IDENTITY", "masking": false}]}]},
+              "order_id": {"inputFields": [{"namespace": "postgres://astronomy-db", "name": "astronomy_db.accounting.shipping", "field": "order_id", "transformations": [{"type": "DIRECT", "subtype": "IDENTITY", "masking": false}]}]}
+            }
+          }
+        }
+      }
+    ],
+    "producer": "https://github.com/OpenLineage/OpenLineage/tree/1.24.0/integration/dbt",
+    "schemaURL": "https://openlineage.io/spec/1-0-2/OpenLineage.json#/$defs/RunEvent"
+  },
+  {
+    "eventType": "COMPLETE",
+    "eventTime": "2026-11-27T14:21:20Z",
+    "run": {
+      "runId": "9f6b1c80-1a2b-4c3d-9e4f-000000000104"
+    },
+    "job": {
+      "namespace": "dbt://otel_orders",
+      "name": "model.otel_orders.fct_order_value"
+    },
+    "inputs": [
+      {"namespace": "postgres://astronomy-db", "name": "astronomy_db.analytics_staging.stg_orders"},
+      {"namespace": "postgres://astronomy-db", "name": "astronomy_db.analytics_staging.stg_order_items"},
+      {"namespace": "postgres://astronomy-db", "name": "astronomy_db.analytics_staging.stg_shipping"}
+    ],
+    "outputs": [
+      {
+        "namespace": "postgres://astronomy-db",
+        "name": "astronomy_db.analytics_marts.fct_order_value",
+        "facets": {
+          "columnLineage": {
+            "_producer": "https://github.com/OpenLineage/OpenLineage/tree/1.24.0/integration/dbt",
+            "_schemaURL": "https://openlineage.io/spec/facets/1-2-0/ColumnLineageDatasetFacet.json#/$defs/ColumnLineageDatasetFacet",
+            "fields": {
+              "order_id": {
+                "inputFields": [
+                  {"namespace": "postgres://astronomy-db", "name": "astronomy_db.analytics_staging.stg_orders", "field": "order_id", "transformations": [{"type": "DIRECT", "subtype": "IDENTITY", "masking": false}]}
+                ]
+              },
+              "item_count": {
+                "inputFields": [
+                  {"namespace": "postgres://astronomy-db", "name": "astronomy_db.analytics_staging.stg_order_items", "field": "quantity", "transformations": [{"type": "DIRECT", "subtype": "AGGREGATION", "description": "sum(quantity)", "masking": false}]}
+                ]
+              },
+              "items_value": {
+                "inputFields": [
+                  {"namespace": "postgres://astronomy-db", "name": "astronomy_db.analytics_staging.stg_order_items", "field": "line_total", "transformations": [{"type": "DIRECT", "subtype": "AGGREGATION", "description": "sum(line_total)", "masking": false}]}
+                ]
+              },
+              "currency_code": {
+                "inputFields": [
+                  {"namespace": "postgres://astronomy-db", "name": "astronomy_db.analytics_staging.stg_order_items", "field": "currency_code", "transformations": [{"type": "DIRECT", "subtype": "AGGREGATION", "description": "min(currency_code)", "masking": false}]}
+                ]
+              },
+              "shipping_cost": {
+                "inputFields": [
+                  {"namespace": "postgres://astronomy-db", "name": "astronomy_db.analytics_staging.stg_shipping", "field": "shipping_cost_units", "transformations": [{"type": "DIRECT", "subtype": "TRANSFORMATION", "description": "shipping_cost_units + shipping_cost_nanos / 1e9", "masking": false}]},
+                  {"namespace": "postgres://astronomy-db", "name": "astronomy_db.analytics_staging.stg_shipping", "field": "shipping_cost_nanos", "transformations": [{"type": "DIRECT", "subtype": "TRANSFORMATION", "description": "shipping_cost_units + shipping_cost_nanos / 1e9", "masking": false}]}
+                ]
+              },
+              "order_value": {
+                "inputFields": [
+                  {"namespace": "postgres://astronomy-db", "name": "astronomy_db.analytics_staging.stg_shipping", "field": "shipping_cost_units", "transformations": [{"type": "DIRECT", "subtype": "TRANSFORMATION", "description": "items_value + shipping_cost_units + shipping_cost_nanos / 1e9", "masking": false}]},
+                  {"namespace": "postgres://astronomy-db", "name": "astronomy_db.analytics_staging.stg_shipping", "field": "shipping_cost_nanos", "transformations": [{"type": "DIRECT", "subtype": "TRANSFORMATION", "description": "items_value + shipping_cost_units + shipping_cost_nanos / 1e9", "masking": false}]},
+                  {"namespace": "postgres://astronomy-db", "name": "astronomy_db.analytics_staging.stg_order_items", "field": "line_total", "transformations": [{"type": "DIRECT", "subtype": "AGGREGATION", "description": "sum(line_total)", "masking": false}]}
+                ]
+              },
+              "country": {
+                "inputFields": [
+                  {"namespace": "postgres://astronomy-db", "name": "astronomy_db.analytics_staging.stg_shipping", "field": "country", "transformations": [{"type": "DIRECT", "subtype": "IDENTITY", "masking": false}]}
+                ]
+              }
+            },
+            "dataset": [
+              {"namespace": "postgres://astronomy-db", "name": "astronomy_db.analytics_staging.stg_orders", "field": "order_id", "transformations": [{"type": "INDIRECT", "subtype": "JOIN", "masking": false}]},
+              {"namespace": "postgres://astronomy-db", "name": "astronomy_db.analytics_staging.stg_order_items", "field": "order_id", "transformations": [{"type": "INDIRECT", "subtype": "JOIN", "masking": false}]},
+              {"namespace": "postgres://astronomy-db", "name": "astronomy_db.analytics_staging.stg_shipping", "field": "order_id", "transformations": [{"type": "INDIRECT", "subtype": "JOIN", "masking": false}]},
+              {"namespace": "postgres://astronomy-db", "name": "astronomy_db.analytics_staging.stg_order_items", "field": "order_id", "transformations": [{"type": "INDIRECT", "subtype": "GROUP_BY", "masking": false}]}
+            ]
+          }
+        }
+      }
+    ],
+    "producer": "https://github.com/OpenLineage/OpenLineage/tree/1.24.0/integration/dbt",
+    "schemaURL": "https://openlineage.io/spec/1-0-2/OpenLineage.json#/$defs/RunEvent"
+  }
+]

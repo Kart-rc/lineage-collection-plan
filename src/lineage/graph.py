@@ -121,6 +121,78 @@ class BitemporalGraph:
         self.replace_history(histories_from_snapshots(pending), recorded_at, operation_id=operation_id)
         self._snapshots = pending
 
+    def apply_transition(
+        self,
+        edge_key: str,
+        *,
+        state: str,
+        confidence: float,
+        valid_from: str,
+        valid_to: str | None = None,
+        recorded_at: str | None = None,
+        condition: str | None = None,
+        condition_state: str | None = None,
+        sources: tuple[str, ...] | list[str] = (),
+        evidence_refs: tuple[str, ...] | list[str] = (),
+        edge: Mapping | None = None,
+        operation_id: str = "",
+    ) -> None:
+        if edge is not None:
+            edge_obj = deepcopy(dict(edge))
+            if not all(k in edge_obj for k in ("from", "to", "type")):
+                raise ValueError("edge mapping must contain 'from', 'to', and 'type'")
+        else:
+            parts = edge_key.split(" | ")
+            if len(parts) != 3 or not all(part.strip() for part in parts):
+                raise ValueError("edge_key must be '<from> | <type> | <to>'")
+            from_urn, edge_type, to_urn = (part.strip() for part in parts)
+            edge_obj = {"from": from_urn, "to": to_urn, "type": edge_type}
+
+        valid_from_norm = timestamp(valid_from)
+        valid_to_norm = timestamp(valid_to) if valid_to is not None else None
+        rec_at_norm = timestamp(recorded_at if recorded_at is not None else valid_from_norm)
+        if valid_to_norm is not None and valid_to_norm <= valid_from_norm:
+            raise ValueError("Valid intervals must be nonempty and half-open")
+
+        row = {
+            "id": content_hash(
+                {
+                    "edgeKey": edge_key,
+                    "edge": edge_obj,
+                    "state": state,
+                    "confidence": float(confidence),
+                    "validFrom": valid_from_norm,
+                    "validTo": valid_to_norm,
+                }
+            ),
+            "edgeKey": edge_key,
+            "edge": edge_obj,
+            "state": state,
+            "confidence": float(confidence),
+            "condition": condition,
+            "conditionState": condition_state,
+            "sources": list(sources),
+            "evidenceRefs": list(evidence_refs),
+            "validFrom": valid_from_norm,
+            "validTo": valid_to_norm,
+        }
+
+        histories = {k: deepcopy(a["timeline"]) for k, a in self._latest(rec_at_norm).items()}
+        existing_timeline = [
+            existing
+            for existing in histories.get(edge_key, [])
+            if timestamp(existing["validFrom"]) != valid_from_norm
+        ]
+        for existing in existing_timeline:
+            if existing.get("validTo") is None and timestamp(existing["validFrom"]) < valid_from_norm:
+                existing["validTo"] = valid_from_norm
+                if "_effectiveTo" in existing and existing["_effectiveTo"] is None:
+                    existing["_effectiveTo"] = valid_from_norm
+        existing_timeline.append(row)
+        existing_timeline.sort(key=lambda item: (timestamp(item["validFrom"]), item.get("validTo") or ""))
+        histories[edge_key] = existing_timeline
+        self.replace_history(histories, rec_at_norm, operation_id=operation_id)
+
     def _latest(self, recorded_at: str | None) -> dict[str, dict]:
         cutoff = timestamp(recorded_at) if recorded_at is not None else None
         latest = {}

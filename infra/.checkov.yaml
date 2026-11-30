@@ -1,0 +1,9 @@
+framework:
+  - terraform
+  - terraform_plan
+  - secrets
+quiet: false
+compact: false
+soft-fail: false
+skip-check: []
+download-external-modules: false

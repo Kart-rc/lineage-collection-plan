@@ -1,0 +1,71 @@
+{
+  "schemaVersion": "1.0.0",
+  "dashboardId": "lineage-slo-freshness-pr-rca",
+  "title": "Lineage SLOs: Freshness, PR Report, RCA Latency & First Scan",
+  "refreshIntervalSeconds": 30,
+  "slos": {
+    "freshness_p95_minutes": 15,
+    "pr_report_p95_minutes": 5,
+    "alert_enrichment_p95_minutes": 2,
+    "first_scan_minutes": 60
+  },
+  "panels": [
+    {
+      "panelId": "slo-freshness-in10",
+      "title": "Graph Freshness p95 (IN-10 <= 15m)",
+      "metric": "FreshnessP95Minutes",
+      "awsNamespace": "Lineage/SLO",
+      "localMetric": "lineage.slo.freshness_p95_minutes",
+      "dimensions": {
+        "EKSCluster": "lineage-dev-eks",
+        "Service": "graph-writer",
+        "Topic": "lineage.changes"
+      },
+      "unit": "Minutes",
+      "threshold": { "warning": 12, "critical": 15 },
+      "linkedAlarms": ["ALM-06"]
+    },
+    {
+      "panelId": "slo-pr-report-ia1",
+      "title": "PR Impact Report p95 (IA-1 <= 5m)",
+      "metric": "PRReportP95Minutes",
+      "awsNamespace": "Lineage/SLO",
+      "localMetric": "lineage.slo.pr_report_p95_minutes",
+      "dimensions": {
+        "EKSCluster": "lineage-dev-eks",
+        "Service": "pr-bot"
+      },
+      "unit": "Minutes",
+      "threshold": { "warning": 4, "critical": 5 },
+      "linkedAlarms": ["ALM-07"]
+    },
+    {
+      "panelId": "slo-rca-ir1",
+      "title": "RCA Alert Enrichment p95 (IR-1 <= 2m)",
+      "metric": "AlertEnrichmentP95Minutes",
+      "awsNamespace": "Lineage/SLO",
+      "localMetric": "lineage.slo.alert_enrichment_p95_minutes",
+      "dimensions": {
+        "EKSCluster": "lineage-dev-eks",
+        "Service": "rca-service"
+      },
+      "unit": "Minutes",
+      "threshold": { "warning": 1.5, "critical": 2 },
+      "linkedAlarms": ["ALM-08"]
+    },
+    {
+      "panelId": "slo-first-scan-xc7",
+      "title": "First Repository Onboarding Scan Duration (XC-7 <= 60m)",
+      "metric": "FirstScanDurationMinutes",
+      "awsNamespace": "Lineage/SLO",
+      "localMetric": "lineage.slo.first_scan_minutes",
+      "dimensions": {
+        "EKSCluster": "lineage-dev-eks",
+        "Service": "contract-gate"
+      },
+      "unit": "Minutes",
+      "threshold": { "warning": 45, "critical": 60 },
+      "linkedAlarms": []
+    }
+  ]
+}

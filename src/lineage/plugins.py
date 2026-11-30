@@ -272,7 +272,7 @@ def isolated(call: Callable[[], object], timeout: float) -> object:
         if process.is_alive():
             try:
                 os.killpg(process.pid, signal.SIGKILL)
-            except ProcessLookupError:
+            except (ProcessLookupError, PermissionError):
                 pass
         process.join(timeout=1)
         if process.is_alive():

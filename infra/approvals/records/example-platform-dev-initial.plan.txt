@@ -1,0 +1,14 @@
+Terraform Plan Summary (dry-run review artifact, applied: false)
+Environment: dev (infra/envs/platform, var-file: dev.tfvars)
+Modules:
+  + module.kms (9 CMKs with enable_key_rotation=true)
+  + module.vpc (VPC, 3 private + 3 data subnets, locked default SG, flow logs, S3+interface VPCEs)
+  + module.neptune (Multi-AZ 1 writer + 2 readers, SSL=1, audit logs, IAM auth, KMS)
+  + module.msk (3 brokers, TLS client_broker+in_cluster, SASL/IAM, KMS, topics: lineage.evidence, lineage.unit-snapshots, lineage.changes)
+  + module.aurora (Multi-AZ Aurora PG16, force_ssl=1, manage_master_user_password=true, IAM auth, KMS)
+  + module.archive_s3_iceberg (access_logs + evidence_lake buckets, public access blocked, Glue SSE-KMS, Iceberg raw_evidence & gw_access_raw, Lake Formation, Firehose CMK)
+  + module.opensearch (VPC-only, TLS 1.2+, KMS, node-to-node encryption, IAM FGAC, scoped access policy)
+  + module.eks_irsa (private EKS API, KMS secrets, 14 IRSA roles + OIDC ci_lineage_runner)
+  + module.bedrock_egress (bedrock-runtime VPCE + XC-6 allow-list + datastore Deny)
+
+Plan: 98 to add, 0 to change, 0 to destroy.

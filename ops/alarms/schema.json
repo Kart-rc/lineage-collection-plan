@@ -1,0 +1,84 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://lineage.internal/schemas/ops-alarms.schema.json",
+  "title": "Lineage Platform Alarm Catalog",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "alarms"],
+  "properties": {
+    "schema_version": { "type": "string", "const": "1.0.0" },
+    "alarms": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "severity",
+          "metric",
+          "comparator",
+          "threshold",
+          "evaluation_window_seconds",
+          "period_seconds",
+          "evaluation_periods",
+          "dimensions",
+          "aws_resource_ref",
+          "runbook_id",
+          "runbook_step",
+          "fault_scenario_id",
+          "description"
+        ],
+        "properties": {
+          "id": { "type": "string", "pattern": "^ALM-[0-9]{2}$" },
+          "name": { "type": "string", "pattern": "^[a-z0-9_]+$" },
+          "severity": { "type": "string", "enum": ["critical", "high", "warning"] },
+          "metric": { "type": "string", "minLength": 3 },
+          "local_signals": {
+            "type": "array",
+            "items": { "type": "string", "minLength": 1 }
+          },
+          "comparator": { "type": "string", "enum": ["gt", "gte", "lt", "lte", "eq"] },
+          "threshold": { "type": "number" },
+          "evaluation_window_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 300
+          },
+          "period_seconds": { "type": "integer", "minimum": 10, "maximum": 300 },
+          "evaluation_periods": { "type": "integer", "minimum": 1 },
+          "dimensions": { "type": "object" },
+          "aws_resource_ref": { "type": "string", "minLength": 3 },
+          "runbook_id": { "type": "string", "pattern": "^RB-[0-9]{2}$" },
+          "runbook_step": { "type": "string", "pattern": "^step-[0-9]+$" },
+          "fault_scenario_id": {
+            "type": "string",
+            "enum": [
+              "evidence_broker_down",
+              "graph_store_down",
+              "bad_extractor_release",
+              "mass_close_hold",
+              "pr_bot_fail_open"
+            ]
+          },
+          "secondary_conditions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["metric", "comparator", "threshold"],
+              "properties": {
+                "metric": { "type": "string", "minLength": 3 },
+                "comparator": { "type": "string", "enum": ["gt", "gte", "lt", "lte", "eq"] },
+                "threshold": { "type": "number" }
+              }
+            }
+          },
+          "parameters_alignment": { "type": "object" },
+          "description": { "type": "string", "minLength": 5 }
+        }
+      }
+    }
+  }
+}

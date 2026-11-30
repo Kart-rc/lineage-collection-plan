@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <title>Lineage Collection Platform — Site Guides Hub</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+  <link rel="stylesheet" href="assets/onboarding.css">
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+
+  <div class="wrap">
+    <header class="site-header">
+      <div class="topbar">
+        <nav class="site-nav" aria-label="Site pages">
+          <a href="index.html" aria-current="page">Hub</a>
+          <a href="lineage-onboarding-guide.html">Onboarding Workbench</a>
+          <a href="lineage-starter-kit.html">Starter Kit</a>
+          <a href="lineage-components.html">Components</a>
+          <a href="lineage-plan-walkthrough.html">Plan Walkthrough</a>
+          <a href="lineage-readiness-brief.html">Readiness Brief</a>
+          <a href="element-lineage-blueprint.html">Element Blueprint</a>
+        </nav>
+        <div class="topbar-actions">
+          <button type="button" class="btn" id="btn-theme-toggle" aria-pressed="false">Theme: Light</button>
+        </div>
+      </div>
+
+      <div class="hero-band">
+        <div class="eyebrow">Lineage Collection Platform · Documentation &amp; Interactive Tools</div>
+        <h1>Lineage Platform Interactive Guides</h1>
+        <p class="lede">
+          Central hub for application onboarding, component architecture, starter-kit validation, and element-level lineage blueprints across Waves 0–5.
+        </p>
+      </div>
+    </header>
+
+    <main id="main-content">
+      <section class="wb-section" aria-labelledby="h-hub">
+        <div class="sec-head">
+          <div class="sec-head-text">
+            <div class="eyebrow">6 Interactive Guides</div>
+            <h2 id="h-hub">Explore Platform Pages</h2>
+          </div>
+        </div>
+
+        <div class="hub-grid">
+          <article class="hub-card featured">
+            <span class="wave-tag">M7 Interactive Workbench</span>
+            <h3><a href="lineage-onboarding-guide.html">Lineage Onboarding Guide</a></h3>
+            <p class="small">Wave 0–5 onboarding ledger, Steps 0–6 interactive flow, persistent 10-item checklist, live <code>.lineage.yaml</code> builder &amp; schema validator, 10-extractor catalog, and PR overlay / ODCS gate / dispute simulator.</p>
+            <p class="small muted">Primary target linked from <code>docs/10-onboarding-an-application-flow.md</code>.</p>
+          </article>
+
+          <article class="hub-card">
+            <span class="wave-tag">Day-One Kit</span>
+            <h3><a href="lineage-starter-kit.html">Lineage Starter Kit</a></h3>
+            <p class="small">Interactive walkthrough of the starter checklist, runtime edge scoring simulator, and prototype capture commands.</p>
+          </article>
+
+          <article class="hub-card">
+            <span class="wave-tag">Architecture</span>
+            <h3><a href="lineage-components.html">Lineage Components</a></h3>
+            <p class="small">Six-layer interactive component map tracing ingestion, evidence envelopes, bitemporal graph, and query APIs.</p>
+          </article>
+
+          <article class="hub-card">
+            <span class="wave-tag">Build Plan</span>
+            <h3><a href="lineage-plan-walkthrough.html">Lineage Plan Walkthrough</a></h3>
+            <p class="small">Interactive phase timeline demonstrating how evidence confidence evolves across slices and waves.</p>
+          </article>
+
+          <article class="hub-card">
+            <span class="wave-tag">Executive &amp; Eng</span>
+            <h3><a href="lineage-readiness-brief.html">Lineage Readiness Brief</a></h3>
+            <p class="small">Leadership/engineering toggle briefing covering readiness gates, system map, run timeline, and required inputs.</p>
+          </article>
+
+          <article class="hub-card">
+            <span class="wave-tag">Deep Blueprint</span>
+            <h3><a href="element-lineage-blueprint.html">Element Lineage Blueprint</a></h3>
+            <p class="small">Five-view element-level architecture matrices, URN semantics, and governance contracts.</p>
+          </article>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <p>Lineage Collection Platform · Static HTML5 workbench under <code>site/</code> (works over both <code>http://</code> and <code>file://</code>).</p>
+    </footer>
+  </div>
+
+  <script defer src="assets/onboarding-core.js"></script>
+  <script defer src="assets/onboarding-app.js"></script>
+</body>
+</html>

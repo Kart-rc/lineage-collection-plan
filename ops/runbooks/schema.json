@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://lineage.internal/schemas/ops-runbooks.schema.json",
+  "title": "Lineage Platform Runbook Catalog",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "runbooks"],
+  "properties": {
+    "schema_version": { "type": "string", "const": "1.0.0" },
+    "runbooks": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "title", "markdown_file", "linked_alarms", "steps"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^RB-[0-9]{2}$" },
+          "title": { "type": "string", "minLength": 3 },
+          "markdown_file": { "type": "string", "pattern": "^RB-[0-9]{2}-[a-z0-9-]+\\.md$" },
+          "linked_alarms": {
+            "type": "array",
+            "minItems": 1,
+            "items": { "type": "string", "pattern": "^ALM-[0-9]{2}$" }
+          },
+          "steps": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["step_id", "title", "action", "verification"],
+              "properties": {
+                "step_id": { "type": "string", "pattern": "^step-[0-9]+$" },
+                "title": { "type": "string", "minLength": 3 },
+                "action": { "type": "string", "minLength": 3 },
+                "verification": { "type": "string", "minLength": 3 }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

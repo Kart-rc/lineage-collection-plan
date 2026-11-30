@@ -1,0 +1,120 @@
+{
+  "schemaVersion": "1.0.0",
+  "dashboardId": "lineage-platform-health",
+  "title": "Lineage Platform Health",
+  "refreshIntervalSeconds": 30,
+  "slos": {
+    "blocked_producers_or_merges_in_fault_scenarios": 0,
+    "payload_values_stored": 0
+  },
+  "panels": [
+    {
+      "panelId": "ph-msk-availability",
+      "title": "MSK Cluster & Topic Availability",
+      "metric": "OfflinePartitionsCount",
+      "awsNamespace": "AWS/Kafka",
+      "localMetric": "lineage.broker.unavailable_count",
+      "dimensions": {
+        "Cluster Name": "lineage-dev-msk",
+        "Topics": ["lineage.evidence", "lineage.unit-snapshots", "lineage.changes"]
+      },
+      "unit": "Count",
+      "threshold": { "warning": 1, "critical": 1 },
+      "linkedAlarms": ["ALM-01"]
+    },
+    {
+      "panelId": "ph-msk-topic-lag",
+      "title": "MSK Consumer Lag by Lineage Topic",
+      "metric": "MaxOffsetLag",
+      "awsNamespace": "AWS/Kafka",
+      "localMetric": "lineage.pipeline.outbox_pending_changes",
+      "dimensions": {
+        "Cluster Name": "lineage-dev-msk",
+        "Topic": "lineage.evidence"
+      },
+      "unit": "Count",
+      "threshold": { "warning": 100, "critical": 1000 },
+      "linkedAlarms": ["ALM-01", "ALM-06"]
+    },
+    {
+      "panelId": "ph-neptune-connectivity",
+      "title": "Neptune Writer & Reader Health (1 Writer + 2 Readers)",
+      "metric": "DatabaseConnections",
+      "awsNamespace": "AWS/Neptune",
+      "localMetric": "lineage.graph_store.connectivity_ok",
+      "dimensions": {
+        "DBClusterIdentifier": "lineage-dev-neptune"
+      },
+      "unit": "Boolean",
+      "threshold": { "warning": 0, "critical": 0 },
+      "linkedAlarms": ["ALM-02"]
+    },
+    {
+      "panelId": "ph-neptune-write-errors",
+      "title": "Neptune Bolt Append Error Rate",
+      "metric": "GremlinErrorsPerSec",
+      "awsNamespace": "AWS/Neptune",
+      "localMetric": "lineage.graph_store.write_errors",
+      "dimensions": {
+        "DBClusterIdentifier": "lineage-dev-neptune"
+      },
+      "unit": "Count",
+      "threshold": { "warning": 1, "critical": 1 },
+      "linkedAlarms": ["ALM-02"]
+    },
+    {
+      "panelId": "ph-aurora-state",
+      "title": "Aurora PostgreSQL Identity & Overlay DB Latency",
+      "metric": "CommitLatency",
+      "awsNamespace": "AWS/RDS",
+      "localMetric": "lineage.aurora.commit_latency_ms",
+      "dimensions": {
+        "DBClusterIdentifier": "lineage-dev-aurora"
+      },
+      "unit": "Milliseconds",
+      "threshold": { "warning": 25, "critical": 100 },
+      "linkedAlarms": ["ALM-06", "ALM-07"]
+    },
+    {
+      "panelId": "ph-archive-durability",
+      "title": "S3 Evidence Lake & Durable EventArchive Outbox",
+      "metric": "5xxErrors",
+      "awsNamespace": "AWS/S3",
+      "localMetric": "lineage.archive.pending_outbox",
+      "dimensions": {
+        "BucketName": "lineage-dev-evidence-lake",
+        "GlueDatabase": "lineage_dev_evidence_lake"
+      },
+      "unit": "Count",
+      "threshold": { "warning": 10, "critical": 100 },
+      "linkedAlarms": ["ALM-01", "ALM-02"]
+    },
+    {
+      "panelId": "ph-opensearch-health",
+      "title": "OpenSearch Asset Search Cluster Status",
+      "metric": "ClusterStatus.red",
+      "awsNamespace": "AWS/ES",
+      "localMetric": "lineage.opensearch.cluster_red",
+      "dimensions": {
+        "DomainName": "lineage-dev-opensearch"
+      },
+      "unit": "Count",
+      "threshold": { "warning": 1, "critical": 1 },
+      "linkedAlarms": []
+    },
+    {
+      "panelId": "ph-collector-bridge-health",
+      "title": "CollectorBridge Health & Delivery Unavailable Count",
+      "metric": "CollectorDeliveryUnavailable",
+      "awsNamespace": "Lineage/Platform",
+      "localMetric": "lineage.collector.delivery_unavailable",
+      "dimensions": {
+        "EKSCluster": "lineage-dev-eks",
+        "Service": "collector-consumer"
+      },
+      "unit": "Count",
+      "threshold": { "warning": 1, "critical": 1 },
+      "linkedAlarms": ["ALM-01"]
+    }
+  ]
+}

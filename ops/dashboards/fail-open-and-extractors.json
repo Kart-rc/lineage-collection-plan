@@ -1,0 +1,94 @@
+{
+  "schemaVersion": "1.0.0",
+  "dashboardId": "lineage-fail-open-and-extractors",
+  "title": "Fail-Open Safety (XC-3, IA-6) & Extractor Health",
+  "refreshIntervalSeconds": 30,
+  "slos": {
+    "blocked_producers_or_merges_in_fault_scenarios": 0,
+    "producer_p99_added_latency_ms_max": 1.0,
+    "mass_close_hold_share_threshold": 0.20,
+    "mass_close_hold_min_edges": 10
+  },
+  "panels": [
+    {
+      "panelId": "fo-producer-latency",
+      "title": "Producer EvidenceEmitter Added p99 Latency (< 1 ms, XC-3)",
+      "metric": "ProducerEmitP99Ms",
+      "awsNamespace": "Lineage/Producer",
+      "localMetric": "lineage.producer.emit_p99_ms",
+      "dimensions": {
+        "Topic": "lineage.evidence"
+      },
+      "unit": "Milliseconds",
+      "threshold": { "warning": 0.75, "critical": 1.0 },
+      "linkedAlarms": ["ALM-01"]
+    },
+    {
+      "panelId": "fo-emitter-dropped",
+      "title": "EvidenceEmitter Dropped / Failed Events (Bounded Queue Fail-Open)",
+      "metric": "EvidenceEmitterDroppedCount",
+      "awsNamespace": "Lineage/Producer",
+      "localMetric": "lineage.emitter.dropped",
+      "dimensions": {
+        "MaxQueue": "1024"
+      },
+      "unit": "Count",
+      "threshold": { "warning": 1, "critical": 100 },
+      "linkedAlarms": ["ALM-01"]
+    },
+    {
+      "panelId": "fo-pr-bot-unavailable",
+      "title": "PR Bot Fail-Open Check Unavailable Events (IA-6)",
+      "metric": "LineageCheckUnavailableCount",
+      "awsNamespace": "Lineage/Impact",
+      "localMetric": "lineage.pr_bot.unavailable_count",
+      "dimensions": {
+        "EKSCluster": "lineage-dev-eks",
+        "Service": "pr-bot"
+      },
+      "unit": "Count",
+      "threshold": { "warning": 1, "critical": 1 },
+      "linkedAlarms": ["ALM-05"]
+    },
+    {
+      "panelId": "fo-blocked-zero",
+      "title": "Blocked Producers or PR Merges in Fault Scenarios (Hard Zero)",
+      "metric": "BlockedProducersOrMergesCount",
+      "awsNamespace": "Lineage/Safety",
+      "localMetric": "lineage.safety.blocked_producers_or_merges",
+      "dimensions": {
+        "Environment": "dev"
+      },
+      "unit": "Count",
+      "threshold": { "warning": 1, "critical": 1 },
+      "linkedAlarms": ["ALM-01", "ALM-02", "ALM-05"]
+    },
+    {
+      "panelId": "fo-mass-close-holds",
+      "title": "Mass-Close Holds (IN-2: > 20% Extractor Edges and >= 10 Edges)",
+      "metric": "MassCloseHoldCount",
+      "awsNamespace": "Lineage/Merge",
+      "localMetric": "lineage.merge.mass_close_holds",
+      "dimensions": {
+        "Topic": "lineage.unit-snapshots",
+        "Service": "graph-writer"
+      },
+      "unit": "Count",
+      "threshold": { "warning": 1, "critical": 1 },
+      "linkedAlarms": ["ALM-04"]
+    },
+    {
+      "panelId": "fo-extractor-errors",
+      "title": "Per-Extractor Failure / Over-Budget / Bad Release Rate",
+      "metric": "ExtractorErrorRate",
+      "awsNamespace": "Lineage/Extractors",
+      "localMetric": "lineage.extractor.error_rate",
+      "dimensions": {
+        "Topic": "lineage.unit-snapshots"
+      },
+      "unit": "Ratio",
+      "threshold": { "warning": 0.05, "critical": 0.10 },
+      "linkedAlarms": ["ALM-03"]
+    }
+  ]
+}

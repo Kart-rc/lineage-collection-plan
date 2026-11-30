@@ -1,0 +1,254 @@
+schema_version: "1.0.0"
+alarms:
+  - id: ALM-01
+    name: evidence_broker_down
+    severity: critical
+    metric: lineage.broker.unavailable_count
+    local_signals:
+      - lineage.broker.unavailable_count
+      - lineage.collector.delivery_unavailable
+      - lineage.ci.transport_unavailable
+      - lineage.emitter.dropped
+    comparator: gt
+    threshold: 0
+    evaluation_window_seconds: 60
+    period_seconds: 60
+    evaluation_periods: 1
+    dimensions:
+      ClusterName: lineage-dev-msk
+      Topics:
+        - lineage.evidence
+        - lineage.unit-snapshots
+        - lineage.changes
+    aws_resource_ref: module.msk.aws_msk_cluster.this
+    runbook_id: RB-01
+    runbook_step: step-2
+    fault_scenario_id: evidence_broker_down
+    secondary_conditions:
+      - metric: lineage.collector.delivery_unavailable
+        comparator: gt
+        threshold: 0
+      - metric: lineage.ci.transport_unavailable
+        comparator: gt
+        threshold: 0
+    description: >
+      Fires within 60s when MSK evidence broker becomes unreachable, CollectorBridge
+      reports delivery_unavailable, or lineage-ci falls back to unavailable transport.
+
+  - id: ALM-02
+    name: graph_store_down
+    severity: critical
+    metric: lineage.graph_store.write_errors
+    local_signals:
+      - lineage.graph_store.write_errors
+      - lineage.graph_store.connectivity_ok
+    comparator: gt
+    threshold: 0
+    evaluation_window_seconds: 60
+    period_seconds: 60
+    evaluation_periods: 1
+    dimensions:
+      DBClusterIdentifier: lineage-dev-neptune
+      Service: graph-writer
+    aws_resource_ref: module.neptune.aws_neptune_cluster.this
+    runbook_id: RB-02
+    runbook_step: step-2
+    fault_scenario_id: graph_store_down
+    secondary_conditions:
+      - metric: lineage.graph_store.connectivity_ok
+        comparator: eq
+        threshold: 0
+    description: >
+      Fires within 60s when Neptune / BoltGraphStore connectivity fails or
+      RuntimePipeline encounters Bolt append write errors.
+
+  - id: ALM-03
+    name: bad_extractor_release
+    severity: critical
+    metric: lineage.extractor.bad_release_detected
+    local_signals:
+      - lineage.extractor.bad_release_detected
+      - lineage.extractor.error_rate
+      - lineage.extractor.accuracy_precision
+    comparator: gt
+    threshold: 0
+    evaluation_window_seconds: 120
+    period_seconds: 60
+    evaluation_periods: 2
+    dimensions:
+      EKSCluster: lineage-dev-eks
+      Topic: lineage.unit-snapshots
+    aws_resource_ref: module.eks_irsa.aws_eks_cluster.this
+    runbook_id: RB-03
+    runbook_step: step-2
+    fault_scenario_id: bad_extractor_release
+    secondary_conditions:
+      - metric: lineage.extractor.error_rate
+        comparator: gt
+        threshold: 0.10
+      - metric: lineage.extractor.accuracy_precision
+        comparator: lt
+        threshold: 0.90
+    parameters_alignment:
+      field_edges_precision_floor: 0.90
+      deterministic_hops_precision_floor: 0.95
+      model_assisted_precision_floor: 0.80
+    description: >
+      Fires within 120s when a new extractor version triggers an error spike,
+      drops precision below baseline floor, or emits corrupted unit snapshots.
+
+  - id: ALM-04
+    name: mass_close_hold
+    severity: high
+    metric: lineage.merge.mass_close_holds
+    local_signals:
+      - lineage.merge.mass_close_holds
+      - lineage.archive.pending_snapshot_holds
+    comparator: gt
+    threshold: 0
+    evaluation_window_seconds: 60
+    period_seconds: 60
+    evaluation_periods: 1
+    dimensions:
+      Topic: lineage.unit-snapshots
+      Service: graph-writer
+    aws_resource_ref: module.archive_s3_iceberg.aws_s3_bucket.evidence_lake
+    runbook_id: RB-04
+    runbook_step: step-2
+    fault_scenario_id: mass_close_hold
+    secondary_conditions:
+      - metric: lineage.archive.pending_snapshot_holds
+        comparator: gt
+        threshold: 0
+    parameters_alignment:
+      max_share_of_extractor_edges: 0.20
+      min_edges: 10
+    description: >
+      Fires within 60s when MergeEngine holds a unit replacement under IN-2
+      because closingEdges >= 10 and share > 0.20 of that extractor's open edges.
+
+  - id: ALM-05
+    name: pr_bot_fail_open
+    severity: high
+    metric: lineage.pr_bot.unavailable_count
+    local_signals:
+      - lineage.pr_bot.unavailable_count
+      - lineage.ci.unavailable_outcome_count
+    comparator: gt
+    threshold: 0
+    evaluation_window_seconds: 60
+    period_seconds: 60
+    evaluation_periods: 1
+    dimensions:
+      EKSCluster: lineage-dev-eks
+      Service: pr-bot
+    aws_resource_ref: module.eks_irsa.aws_iam_role.service["pr-bot"]
+    runbook_id: RB-05
+    runbook_step: step-2
+    fault_scenario_id: pr_bot_fail_open
+    description: >
+      Fires within 60s when PR bot or lineage-ci posts 'lineage check unavailable'
+      (LINEAGE_CHECK_UNAVAILABLE) due to platform 503/timeout (IA-6).
+
+  - id: ALM-06
+    name: slo_freshness_breach
+    severity: warning
+    metric: lineage.slo.freshness_p95_minutes
+    local_signals:
+      - lineage.slo.freshness_p95_minutes
+    comparator: gt
+    threshold: 15
+    evaluation_window_seconds: 300
+    period_seconds: 60
+    evaluation_periods: 5
+    dimensions:
+      ClusterName: lineage-dev-msk
+      Topic: lineage.changes
+    aws_resource_ref: module.msk.aws_msk_cluster.this
+    runbook_id: RB-06
+    runbook_step: step-1
+    fault_scenario_id: evidence_broker_down
+    parameters_alignment:
+      freshness_p95_minutes: 15
+    description: >
+      Fires when graph freshness p95 exceeds the 15-minute IN-10 SLO.
+
+  - id: ALM-07
+    name: slo_pr_report_breach
+    severity: warning
+    metric: lineage.slo.pr_report_p95_minutes
+    local_signals:
+      - lineage.slo.pr_report_p95_minutes
+    comparator: gt
+    threshold: 5
+    evaluation_window_seconds: 300
+    period_seconds: 60
+    evaluation_periods: 5
+    dimensions:
+      EKSCluster: lineage-dev-eks
+      Service: pr-bot
+    aws_resource_ref: module.eks_irsa.aws_iam_role.service["impact-service"]
+    runbook_id: RB-06
+    runbook_step: step-2
+    fault_scenario_id: pr_bot_fail_open
+    parameters_alignment:
+      pr_report_p95_minutes: 5
+    description: >
+      Fires when PR impact report p95 latency exceeds the 5-minute IA-1 SLO.
+
+  - id: ALM-08
+    name: slo_rca_breach
+    severity: warning
+    metric: lineage.slo.alert_enrichment_p95_minutes
+    local_signals:
+      - lineage.slo.alert_enrichment_p95_minutes
+    comparator: gt
+    threshold: 2
+    evaluation_window_seconds: 120
+    period_seconds: 60
+    evaluation_periods: 2
+    dimensions:
+      DBClusterIdentifier: lineage-dev-neptune
+      Service: rca-service
+    aws_resource_ref: module.neptune.aws_neptune_cluster.this
+    runbook_id: RB-06
+    runbook_step: step-3
+    fault_scenario_id: graph_store_down
+    parameters_alignment:
+      alert_enrichment_p95_minutes: 2
+    description: >
+      Fires when RCA alert enrichment p95 latency exceeds the 2-minute IR-1 SLO.
+
+  - id: ALM-09
+    name: weekly_accuracy_stale_or_drop
+    severity: high
+    metric: lineage.accuracy.floor_violations
+    local_signals:
+      - lineage.accuracy.floor_violations
+      - lineage.accuracy.weekly_report_age_days
+    comparator: gt
+    threshold: 0
+    evaluation_window_seconds: 300
+    period_seconds: 60
+    evaluation_periods: 5
+    dimensions:
+      EKSCluster: lineage-dev-eks
+      BucketName: lineage-dev-evidence-lake
+    aws_resource_ref: module.archive_s3_iceberg.aws_s3_bucket.evidence_lake
+    runbook_id: RB-06
+    runbook_step: step-4
+    fault_scenario_id: bad_extractor_release
+    secondary_conditions:
+      - metric: lineage.accuracy.weekly_report_age_days
+        comparator: gt
+        threshold: 7
+    parameters_alignment:
+      weekly_max_age_days: 7
+      field_edges_precision: 0.90
+      deterministic_hops_precision: 0.95
+      replay_consumer_recall: 0.80
+      rank_first_share: 0.70
+      rank_top3_share: 0.90
+    description: >
+      Fires when weekly accuracy publication is older than 7 days or any
+      baseline accuracy floor in factory/parameters.yaml is violated.

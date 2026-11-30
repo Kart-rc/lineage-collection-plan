@@ -704,3 +704,31 @@ def test_durable_release_graph_failure_preserves_hold_and_retries_once():
     assert all(change['change'] == 'closed' for change in released.changes)
     assert not engine.snapshot()
     assert len(graph.as_of(T1, T2)) == 10 and not graph.as_of(T1, T3)
+
+
+def test_bitemporal_graph_apply_transition_preserves_prior_keys_closes_open_and_validates_intervals():
+    graph = BitemporalGraph()
+    k1 = 'svc://otel-demo/accounting | WRITES | postgres://astronomy-db/astronomy_db.public.shipping'
+    k2 = 'svc://otel-demo/accounting | WRITES | postgres://astronomy-db/astronomy_db.accounting.shipping'
+
+    # Open k1 at T0, then transition k1 to closed/probable at T1, and open k2 at T1.
+    graph.apply_transition(k1, state='confirmed', confidence=0.9, valid_from=T0, valid_to=None, recorded_at=T0)
+    graph.apply_transition(k1, state='probable', confidence=0.6, valid_from=T1, valid_to=T2, recorded_at=T1)
+    graph.apply_transition(k2, state='confirmed', confidence=0.9, valid_from=T1, valid_to=None, recorded_at=T1)
+
+    # Prior edge key k1 timeline is preserved alongside k2, and T0 open segment was closed at T1.
+    view_t0 = graph.as_of(T0, T1)
+    view_t1 = graph.as_of(T1, T1)
+    view_t2 = graph.as_of(T2, T1)
+    assert set(view_t0) == {k1}
+    assert view_t0[k1]['state'] == 'confirmed'
+    assert view_t0[k1]['validTo'] == timestamp(T1)
+    assert set(view_t1) == {k1, k2}
+    assert view_t1[k1]['state'] == 'probable'
+    assert set(view_t2) == {k2}
+    assert len(graph.during(T0, T2, recorded_at=T1)) == 3
+
+    with pytest.raises(ValueError, match='half-open'):
+        graph.apply_transition(k2, state='confirmed', confidence=0.9, valid_from=T2, valid_to=T1, recorded_at=T2)
+    with pytest.raises(ValueError, match='edge_key'):
+        graph.apply_transition('not-a-valid-key', state='confirmed', confidence=0.9, valid_from=T0)

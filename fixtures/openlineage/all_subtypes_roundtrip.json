@@ -1,0 +1,99 @@
+[
+  {
+    "eventType": "COMPLETE",
+    "eventTime": "2026-11-27T14:25:00Z",
+    "run": {"runId": "9f6b1c80-1a2b-4c3d-9e4f-000000000201"},
+    "job": {"namespace": "spark://analytics", "name": "all_subtypes_v120"},
+    "inputs": [
+      {"namespace": "postgres://astronomy-db", "name": "astronomy_db.accounting.orderitem"},
+      {"namespace": "postgres://astronomy-db", "name": "astronomy_db.accounting.shipping"}
+    ],
+    "outputs": [
+      {
+        "namespace": "snowflake://acme-prod",
+        "name": "ANALYTICS.MARTS.ALL_SUBTYPES",
+        "facets": {
+          "columnLineage": {
+            "_producer": "https://openlineage.io/test/1.2.0",
+            "_schemaURL": "https://openlineage.io/spec/facets/1-2-0/ColumnLineageDatasetFacet.json#/$defs/ColumnLineageDatasetFacet",
+            "fields": {
+              "order_id": {
+                "inputFields": [
+                  {"namespace": "postgres://astronomy-db", "name": "astronomy_db.accounting.orderitem", "field": "order_id", "transformations": [{"type": "DIRECT", "subtype": "IDENTITY", "masking": false}]}
+                ]
+              },
+              "masked_zip": {
+                "inputFields": [
+                  {"namespace": "postgres://astronomy-db", "name": "astronomy_db.accounting.shipping", "field": "zip_code", "transformations": [{"type": "DIRECT", "subtype": "TRANSFORMATION", "description": "left(zip_code, 3)", "masking": true}]}
+                ]
+              },
+              "total_qty": {
+                "inputFields": [
+                  {"namespace": "postgres://astronomy-db", "name": "astronomy_db.accounting.orderitem", "field": "quantity", "transformations": [{"type": "DIRECT", "subtype": "AGGREGATION", "description": "sum(quantity)", "masking": false}]}
+                ]
+              }
+            },
+            "dataset": [
+              {"namespace": "postgres://astronomy-db", "name": "astronomy_db.accounting.orderitem", "field": "order_id", "transformations": [{"type": "INDIRECT", "subtype": "JOIN", "masking": false}]},
+              {"namespace": "postgres://astronomy-db", "name": "astronomy_db.accounting.orderitem", "field": "quantity", "transformations": [{"type": "INDIRECT", "subtype": "FILTER", "masking": false}]},
+              {"namespace": "postgres://astronomy-db", "name": "astronomy_db.accounting.shipping", "field": "country", "transformations": [{"type": "INDIRECT", "subtype": "GROUP_BY", "masking": false}]},
+              {"namespace": "postgres://astronomy-db", "name": "astronomy_db.accounting.shipping", "field": "state", "transformations": [{"type": "INDIRECT", "subtype": "SORT", "masking": false}]},
+              {"namespace": "postgres://astronomy-db", "name": "astronomy_db.accounting.orderitem", "field": "product_id", "transformations": [{"type": "INDIRECT", "subtype": "WINDOW", "masking": false}]},
+              {"namespace": "postgres://astronomy-db", "name": "astronomy_db.accounting.shipping", "field": "city", "transformations": [{"type": "INDIRECT", "subtype": "CONDITIONAL", "masking": false}]}
+            ]
+          }
+        }
+      }
+    ],
+    "producer": "https://openlineage.io/test/1.2.0",
+    "schemaURL": "https://openlineage.io/spec/1-0-2/OpenLineage.json#/$defs/RunEvent"
+  },
+  {
+    "eventType": "COMPLETE",
+    "eventTime": "2026-11-27T14:26:00Z",
+    "run": {"runId": "9f6b1c80-1a2b-4c3d-9e4f-000000000202"},
+    "job": {"namespace": "spark://analytics", "name": "legacy_v100_indirect_in_fields"},
+    "inputs": [
+      {"namespace": "postgres://astronomy-db", "name": "astronomy_db.accounting.shipping"}
+    ],
+    "outputs": [
+      {
+        "namespace": "snowflake://acme-prod",
+        "name": "ANALYTICS.MARTS.LEGACY_SHIPPING",
+        "facets": {
+          "columnLineage": {
+            "_producer": "https://openlineage.io/test/1.0.0",
+            "_schemaURL": "https://openlineage.io/spec/facets/1-0-0/ColumnLineageDatasetFacet.json#/$defs/ColumnLineageDatasetFacet",
+            "fields": {
+              "order_id": {
+                "inputFields": [
+                  {"namespace": "postgres://astronomy-db", "name": "astronomy_db.accounting.shipping", "field": "order_id"}
+                ],
+                "transformationType": "IDENTITY"
+              },
+              "masked_street": {
+                "inputFields": [
+                  {"namespace": "postgres://astronomy-db", "name": "astronomy_db.accounting.shipping", "field": "street_address"}
+                ],
+                "transformationType": "MASKED",
+                "transformationDescription": "sha256(street_address)"
+              },
+              "col_a": {
+                "inputFields": [
+                  {"namespace": "postgres://astronomy-db", "name": "astronomy_db.accounting.shipping", "field": "country", "transformations": [{"type": "INDIRECT", "subtype": "FILTER"}]}
+                ]
+              },
+              "col_b": {
+                "inputFields": [
+                  {"namespace": "postgres://astronomy-db", "name": "astronomy_db.accounting.shipping", "field": "country", "transformations": [{"type": "INDIRECT", "subtype": "FILTER"}]}
+                ]
+              }
+            }
+          }
+        }
+      }
+    ],
+    "producer": "https://openlineage.io/test/1.0.0",
+    "schemaURL": "https://openlineage.io/spec/1-0-0/OpenLineage.json#/$defs/RunEvent"
+  }
+]

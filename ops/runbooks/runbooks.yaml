@@ -1,0 +1,113 @@
+schema_version: "1.0.0"
+runbooks:
+  - id: RB-01
+    title: Evidence Broker Down (MSK / Kafka Unreachable)
+    markdown_file: RB-01-evidence-broker-down.md
+    linked_alarms: [ALM-01]
+    steps:
+      - step_id: step-1
+        title: Verify producer & CI fail-open (XC-3, S-BC-04)
+        action: verify_broker_fail_open
+        verification: EvidenceEmitter p99 < 1ms, 0 producer exceptions, lineage-ci exits 0 with unavailable outcome
+      - step_id: step-2
+        title: Restore broker connectivity and drain outbox/collector/snapshots
+        action: restore_evidence_broker_and_drain
+        verification: RuntimePipeline outbox empty, CollectorBridge health ok, staged snapshots published
+      - step_id: step-3
+        title: Confirm post-restore zero blocked producers or merges
+        action: verify_zero_blocked
+        verification: delivery_unavailable == 0 and blocked_producers_or_merges == 0
+
+  - id: RB-02
+    title: Graph Store Down (Neptune / BoltGraphStore Unreachable)
+    markdown_file: RB-02-graph-store-down.md
+    linked_alarms: [ALM-02]
+    steps:
+      - step_id: step-1
+        title: Verify durable archive acceptance and PR fail-open
+        action: verify_graph_store_fail_open
+        verification: EventArchive receipt persisted, source offset unacknowledged, PR checks exit 0
+      - step_id: step-2
+        title: Restore Neptune/Bolt connectivity and replay EventArchive projection
+        action: restore_graph_store_and_replay
+        verification: store.verify_connectivity() succeeds and RuntimePipeline restores projection matching archive hash
+      - step_id: step-3
+        title: Confirm archive-to-graph hash parity
+        action: verify_graph_hash_parity
+        verification: BitemporalGraph hash matches replayed archive hash
+
+  - id: RB-03
+    title: Bad Extractor Release
+    markdown_file: RB-03-bad-extractor-release.md
+    linked_alarms: [ALM-03]
+    steps:
+      - step_id: step-1
+        title: Identify faulty extractor producer@version
+        action: identify_bad_extractor_release
+        verification: Faulty producer version isolated from unit-manifest and EventArchive
+      - step_id: step-2
+        title: Quarantine bad release and rescore cleanly from EventArchive
+        action: exclude_producer_and_rescore
+        verification: Excluded producer removed from live graph, baseline accuracy restored above floor
+      - step_id: step-3
+        title: Confirm zero residual edges from faulty release
+        action: verify_clean_graph_after_rescore
+        verification: Zero edges cite excluded producer and 0 producers/merges blocked
+
+  - id: RB-04
+    title: Mass-Close Hold (IN-2)
+    markdown_file: RB-04-mass-close-hold.md
+    linked_alarms: [ALM-04]
+    steps:
+      - step_id: step-1
+        title: Inspect pending snapshot hold metadata
+        action: inspect_mass_close_hold
+        verification: Hold alert details (unit, producer, closingEdges, share) retrieved
+      - step_id: step-2
+        title: Resolve hold via named human release or bad-release rejection
+        action: resolve_mass_close_hold
+        verification: pending_snapshot_holds() empty and graph updated or preserved cleanly
+      - step_id: step-3
+        title: Confirm zero unrelated merges or producers blocked
+        action: verify_zero_blocked
+        verification: blocked_producers_or_merges == 0
+
+  - id: RB-05
+    title: PR Bot Fail-Open (IA-6 / S-IA-08)
+    markdown_file: RB-05-pr-bot-fail-open.md
+    linked_alarms: [ALM-05]
+    steps:
+      - step_id: step-1
+        title: Verify PR check failed open with 'lineage check unavailable'
+        action: verify_pr_bot_fail_open
+        verification: PR comment posted 'lineage check unavailable', exit code 0, 0 merges blocked
+      - step_id: step-2
+        title: Restore Read API / Impact backend and replay queued PR check
+        action: restore_pr_bot_and_replay
+        verification: Impact check returns 200 and updated impact report posted within 5m SLO
+      - step_id: step-3
+        title: Confirm PR report backlog cleared
+        action: verify_zero_blocked
+        verification: pr_bot.unavailable_count == 0 and blocked_merges == 0
+
+  - id: RB-06
+    title: SLO & Weekly Accuracy Breach
+    markdown_file: RB-06-slo-and-accuracy-breach.md
+    linked_alarms: [ALM-06, ALM-07, ALM-08, ALM-09]
+    steps:
+      - step_id: step-1
+        title: Mitigate freshness p95 > 15m (IN-10)
+        action: mitigate_freshness_slo
+        verification: Outbox drained and freshness_p95_minutes <= 15
+      - step_id: step-2
+        title: Mitigate PR report p95 > 5m (IA-1)
+        action: mitigate_pr_report_slo
+        verification: Impact endpoint healthy and pr_report_p95_minutes <= 5
+      - step_id: step-3
+        title: Mitigate RCA enrichment p95 > 2m (IR-1)
+        action: mitigate_rca_slo
+        verification: Graph store healthy and alert_enrichment_p95_minutes <= 2
+      - step_id: step-4
+        title: Refresh weekly accuracy evaluation and remediate floor drops
+        action: refresh_weekly_accuracy
+        verification: Accuracy floors met and weekly_report_age_days <= 7

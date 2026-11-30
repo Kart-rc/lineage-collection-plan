@@ -1,0 +1,800 @@
+{
+  "status": "candidate_pending_G3_signoff",
+  "what": "Candidate golden lineage edges for the complement streaming, Feast, and MLflow pipeline (WP-01/WP-22/WP-25), derived from satyazm/Fraud-Detection-using-MLOps at commit d1692f9.",
+  "source_repo": {
+    "repo": "https://github.com/satyazm/Fraud-Detection-using-MLOps",
+    "slug": "satyazm/Fraud-Detection-using-MLOps",
+    "commit": "d1692f9",
+    "license": "MIT"
+  },
+  "naming": {
+    "topic": "kafka://fraud-detection/transactions#<field>",
+    "feast_view": "feast://fraud-detection/transaction_features#<feature>",
+    "file": "file://fraud-detection/<repo-relative-path>#<column>",
+    "mlflow_model": "mlflow://fraud-detection/fraud-detection-classifier#<feature>",
+    "service": "svc://fraud-detection/<service>"
+  },
+  "streaming_pipeline": {
+    "job_name": "fraud-detection-flink-worker",
+    "topic": "transactions",
+    "feature_view": "transaction_features",
+    "evidence": [
+      {
+        "path": "src/fraud_detection/streaming/flink_job.py",
+        "line": 37,
+        "text": "DEFAULT_TOPIC = \"transactions\""
+      },
+      {
+        "path": "src/fraud_detection/streaming/flink_job.py",
+        "line": 83,
+        "text": "features = self._pipeline.transform_one(transaction)"
+      },
+      {
+        "path": "src/fraud_detection/streaming/flink_job.py",
+        "line": 84,
+        "text": "self._store.write_online(entity_id, features)"
+      },
+      {
+        "path": "src/fraud_detection/streaming/flink_job.py",
+        "line": 128,
+        "text": ".set_topics(topic)"
+      },
+      {
+        "path": "src/fraud_detection/streaming/flink_job.py",
+        "line": 143,
+        "text": "stream.map(_ComputeAndPushFeatures(str(repo_path), str(offline_source_path))).print()"
+      },
+      {
+        "path": "src/fraud_detection/streaming/flink_job.py",
+        "line": 149,
+        "text": "env.execute(\"fraud-detection-flink-worker\")"
+      }
+    ]
+  },
+  "pyflink_edges": [
+    {
+      "from": "kafka://fraud-detection/transactions#oldbalanceOrg",
+      "to": "feast://fraud-detection/transaction_features#orig_balance_error",
+      "class": "DIRECT",
+      "subtype": "TRANSFORMATION",
+      "unit": "src/fraud_detection/streaming/flink_job.py",
+      "evidence": {
+        "path": "src/fraud_detection/features/registry.py",
+        "line": 41,
+        "text": "source_columns=(\"oldbalanceOrg\", \"amount\", \"newbalanceOrig\"),"
+      },
+      "streaming_evidence": {
+        "path": "src/fraud_detection/streaming/flink_job.py",
+        "line": 83,
+        "text": "features = self._pipeline.transform_one(transaction)"
+      }
+    },
+    {
+      "from": "kafka://fraud-detection/transactions#amount",
+      "to": "feast://fraud-detection/transaction_features#orig_balance_error",
+      "class": "DIRECT",
+      "subtype": "TRANSFORMATION",
+      "unit": "src/fraud_detection/streaming/flink_job.py",
+      "evidence": {
+        "path": "src/fraud_detection/features/registry.py",
+        "line": 41,
+        "text": "source_columns=(\"oldbalanceOrg\", \"amount\", \"newbalanceOrig\"),"
+      },
+      "streaming_evidence": {
+        "path": "src/fraud_detection/streaming/flink_job.py",
+        "line": 83,
+        "text": "features = self._pipeline.transform_one(transaction)"
+      }
+    },
+    {
+      "from": "kafka://fraud-detection/transactions#newbalanceOrig",
+      "to": "feast://fraud-detection/transaction_features#orig_balance_error",
+      "class": "DIRECT",
+      "subtype": "TRANSFORMATION",
+      "unit": "src/fraud_detection/streaming/flink_job.py",
+      "evidence": {
+        "path": "src/fraud_detection/features/registry.py",
+        "line": 41,
+        "text": "source_columns=(\"oldbalanceOrg\", \"amount\", \"newbalanceOrig\"),"
+      },
+      "streaming_evidence": {
+        "path": "src/fraud_detection/streaming/flink_job.py",
+        "line": 83,
+        "text": "features = self._pipeline.transform_one(transaction)"
+      }
+    },
+    {
+      "from": "kafka://fraud-detection/transactions#oldbalanceDest",
+      "to": "feast://fraud-detection/transaction_features#dest_balance_error",
+      "class": "DIRECT",
+      "subtype": "TRANSFORMATION",
+      "unit": "src/fraud_detection/streaming/flink_job.py",
+      "evidence": {
+        "path": "src/fraud_detection/features/registry.py",
+        "line": 50,
+        "text": "source_columns=(\"oldbalanceDest\", \"amount\", \"newbalanceDest\"),"
+      },
+      "streaming_evidence": {
+        "path": "src/fraud_detection/streaming/flink_job.py",
+        "line": 83,
+        "text": "features = self._pipeline.transform_one(transaction)"
+      }
+    },
+    {
+      "from": "kafka://fraud-detection/transactions#amount",
+      "to": "feast://fraud-detection/transaction_features#dest_balance_error",
+      "class": "DIRECT",
+      "subtype": "TRANSFORMATION",
+      "unit": "src/fraud_detection/streaming/flink_job.py",
+      "evidence": {
+        "path": "src/fraud_detection/features/registry.py",
+        "line": 50,
+        "text": "source_columns=(\"oldbalanceDest\", \"amount\", \"newbalanceDest\"),"
+      },
+      "streaming_evidence": {
+        "path": "src/fraud_detection/streaming/flink_job.py",
+        "line": 83,
+        "text": "features = self._pipeline.transform_one(transaction)"
+      }
+    },
+    {
+      "from": "kafka://fraud-detection/transactions#newbalanceDest",
+      "to": "feast://fraud-detection/transaction_features#dest_balance_error",
+      "class": "DIRECT",
+      "subtype": "TRANSFORMATION",
+      "unit": "src/fraud_detection/streaming/flink_job.py",
+      "evidence": {
+        "path": "src/fraud_detection/features/registry.py",
+        "line": 50,
+        "text": "source_columns=(\"oldbalanceDest\", \"amount\", \"newbalanceDest\"),"
+      },
+      "streaming_evidence": {
+        "path": "src/fraud_detection/streaming/flink_job.py",
+        "line": 83,
+        "text": "features = self._pipeline.transform_one(transaction)"
+      }
+    },
+    {
+      "from": "kafka://fraud-detection/transactions#newbalanceOrig",
+      "to": "feast://fraud-detection/transaction_features#orig_balance_delta",
+      "class": "DIRECT",
+      "subtype": "TRANSFORMATION",
+      "unit": "src/fraud_detection/streaming/flink_job.py",
+      "evidence": {
+        "path": "src/fraud_detection/features/registry.py",
+        "line": 56,
+        "text": "source_columns=(\"newbalanceOrig\", \"oldbalanceOrg\"),"
+      },
+      "streaming_evidence": {
+        "path": "src/fraud_detection/streaming/flink_job.py",
+        "line": 83,
+        "text": "features = self._pipeline.transform_one(transaction)"
+      }
+    },
+    {
+      "from": "kafka://fraud-detection/transactions#oldbalanceOrg",
+      "to": "feast://fraud-detection/transaction_features#orig_balance_delta",
+      "class": "DIRECT",
+      "subtype": "TRANSFORMATION",
+      "unit": "src/fraud_detection/streaming/flink_job.py",
+      "evidence": {
+        "path": "src/fraud_detection/features/registry.py",
+        "line": 56,
+        "text": "source_columns=(\"newbalanceOrig\", \"oldbalanceOrg\"),"
+      },
+      "streaming_evidence": {
+        "path": "src/fraud_detection/streaming/flink_job.py",
+        "line": 83,
+        "text": "features = self._pipeline.transform_one(transaction)"
+      }
+    },
+    {
+      "from": "kafka://fraud-detection/transactions#newbalanceDest",
+      "to": "feast://fraud-detection/transaction_features#dest_balance_delta",
+      "class": "DIRECT",
+      "subtype": "TRANSFORMATION",
+      "unit": "src/fraud_detection/streaming/flink_job.py",
+      "evidence": {
+        "path": "src/fraud_detection/features/registry.py",
+        "line": 62,
+        "text": "source_columns=(\"newbalanceDest\", \"oldbalanceDest\"),"
+      },
+      "streaming_evidence": {
+        "path": "src/fraud_detection/streaming/flink_job.py",
+        "line": 83,
+        "text": "features = self._pipeline.transform_one(transaction)"
+      }
+    },
+    {
+      "from": "kafka://fraud-detection/transactions#oldbalanceDest",
+      "to": "feast://fraud-detection/transaction_features#dest_balance_delta",
+      "class": "DIRECT",
+      "subtype": "TRANSFORMATION",
+      "unit": "src/fraud_detection/streaming/flink_job.py",
+      "evidence": {
+        "path": "src/fraud_detection/features/registry.py",
+        "line": 62,
+        "text": "source_columns=(\"newbalanceDest\", \"oldbalanceDest\"),"
+      },
+      "streaming_evidence": {
+        "path": "src/fraud_detection/streaming/flink_job.py",
+        "line": 83,
+        "text": "features = self._pipeline.transform_one(transaction)"
+      }
+    },
+    {
+      "from": "kafka://fraud-detection/transactions#oldbalanceOrg",
+      "to": "feast://fraud-detection/transaction_features#is_orig_balance_depleted",
+      "class": "DIRECT",
+      "subtype": "TRANSFORMATION",
+      "unit": "src/fraud_detection/streaming/flink_job.py",
+      "evidence": {
+        "path": "src/fraud_detection/features/registry.py",
+        "line": 71,
+        "text": "source_columns=(\"oldbalanceOrg\", \"newbalanceOrig\"),"
+      },
+      "streaming_evidence": {
+        "path": "src/fraud_detection/streaming/flink_job.py",
+        "line": 83,
+        "text": "features = self._pipeline.transform_one(transaction)"
+      }
+    },
+    {
+      "from": "kafka://fraud-detection/transactions#newbalanceOrig",
+      "to": "feast://fraud-detection/transaction_features#is_orig_balance_depleted",
+      "class": "DIRECT",
+      "subtype": "TRANSFORMATION",
+      "unit": "src/fraud_detection/streaming/flink_job.py",
+      "evidence": {
+        "path": "src/fraud_detection/features/registry.py",
+        "line": 71,
+        "text": "source_columns=(\"oldbalanceOrg\", \"newbalanceOrig\"),"
+      },
+      "streaming_evidence": {
+        "path": "src/fraud_detection/streaming/flink_job.py",
+        "line": 83,
+        "text": "features = self._pipeline.transform_one(transaction)"
+      }
+    },
+    {
+      "from": "kafka://fraud-detection/transactions#oldbalanceDest",
+      "to": "feast://fraud-detection/transaction_features#is_dest_balance_untouched",
+      "class": "DIRECT",
+      "subtype": "TRANSFORMATION",
+      "unit": "src/fraud_detection/streaming/flink_job.py",
+      "evidence": {
+        "path": "src/fraud_detection/features/registry.py",
+        "line": 81,
+        "text": "source_columns=(\"oldbalanceDest\", \"newbalanceDest\", \"amount\"),"
+      },
+      "streaming_evidence": {
+        "path": "src/fraud_detection/streaming/flink_job.py",
+        "line": 83,
+        "text": "features = self._pipeline.transform_one(transaction)"
+      }
+    },
+    {
+      "from": "kafka://fraud-detection/transactions#newbalanceDest",
+      "to": "feast://fraud-detection/transaction_features#is_dest_balance_untouched",
+      "class": "DIRECT",
+      "subtype": "TRANSFORMATION",
+      "unit": "src/fraud_detection/streaming/flink_job.py",
+      "evidence": {
+        "path": "src/fraud_detection/features/registry.py",
+        "line": 81,
+        "text": "source_columns=(\"oldbalanceDest\", \"newbalanceDest\", \"amount\"),"
+      },
+      "streaming_evidence": {
+        "path": "src/fraud_detection/streaming/flink_job.py",
+        "line": 83,
+        "text": "features = self._pipeline.transform_one(transaction)"
+      }
+    },
+    {
+      "from": "kafka://fraud-detection/transactions#amount",
+      "to": "feast://fraud-detection/transaction_features#is_dest_balance_untouched",
+      "class": "DIRECT",
+      "subtype": "TRANSFORMATION",
+      "unit": "src/fraud_detection/streaming/flink_job.py",
+      "evidence": {
+        "path": "src/fraud_detection/features/registry.py",
+        "line": 81,
+        "text": "source_columns=(\"oldbalanceDest\", \"newbalanceDest\", \"amount\"),"
+      },
+      "streaming_evidence": {
+        "path": "src/fraud_detection/streaming/flink_job.py",
+        "line": 83,
+        "text": "features = self._pipeline.transform_one(transaction)"
+      }
+    },
+    {
+      "from": "kafka://fraud-detection/transactions#amount",
+      "to": "feast://fraud-detection/transaction_features#amount_to_orig_balance_ratio",
+      "class": "DIRECT",
+      "subtype": "TRANSFORMATION",
+      "unit": "src/fraud_detection/streaming/flink_job.py",
+      "evidence": {
+        "path": "src/fraud_detection/features/registry.py",
+        "line": 87,
+        "text": "source_columns=(\"amount\", \"oldbalanceOrg\"),"
+      },
+      "streaming_evidence": {
+        "path": "src/fraud_detection/streaming/flink_job.py",
+        "line": 83,
+        "text": "features = self._pipeline.transform_one(transaction)"
+      }
+    },
+    {
+      "from": "kafka://fraud-detection/transactions#oldbalanceOrg",
+      "to": "feast://fraud-detection/transaction_features#amount_to_orig_balance_ratio",
+      "class": "DIRECT",
+      "subtype": "TRANSFORMATION",
+      "unit": "src/fraud_detection/streaming/flink_job.py",
+      "evidence": {
+        "path": "src/fraud_detection/features/registry.py",
+        "line": 87,
+        "text": "source_columns=(\"amount\", \"oldbalanceOrg\"),"
+      },
+      "streaming_evidence": {
+        "path": "src/fraud_detection/streaming/flink_job.py",
+        "line": 83,
+        "text": "features = self._pipeline.transform_one(transaction)"
+      }
+    },
+    {
+      "from": "kafka://fraud-detection/transactions#step",
+      "to": "feast://fraud-detection/transaction_features#hour_of_day",
+      "class": "DIRECT",
+      "subtype": "TRANSFORMATION",
+      "unit": "src/fraud_detection/streaming/flink_job.py",
+      "evidence": {
+        "path": "src/fraud_detection/features/registry.py",
+        "line": 93,
+        "text": "source_columns=(\"step\",),"
+      },
+      "streaming_evidence": {
+        "path": "src/fraud_detection/streaming/flink_job.py",
+        "line": 83,
+        "text": "features = self._pipeline.transform_one(transaction)"
+      }
+    },
+    {
+      "from": "kafka://fraud-detection/transactions#nameDest",
+      "to": "feast://fraud-detection/transaction_features#is_dest_merchant",
+      "class": "DIRECT",
+      "subtype": "TRANSFORMATION",
+      "unit": "src/fraud_detection/streaming/flink_job.py",
+      "evidence": {
+        "path": "src/fraud_detection/features/registry.py",
+        "line": 99,
+        "text": "source_columns=(\"nameDest\",),"
+      },
+      "streaming_evidence": {
+        "path": "src/fraud_detection/streaming/flink_job.py",
+        "line": 83,
+        "text": "features = self._pipeline.transform_one(transaction)"
+      }
+    }
+  ],
+  "feast_edges": [
+    {
+      "from": "file://fraud-detection/data/feast/transaction_features.parquet#orig_balance_error",
+      "to": "feast://fraud-detection/transaction_features#orig_balance_error",
+      "class": "DIRECT",
+      "subtype": "IDENTITY",
+      "unit": "feast_repo",
+      "evidence": {
+        "path": "feast_repo/definitions.py",
+        "line": 48,
+        "text": "Field(name=definition.name, dtype=_DTYPE_MAP[definition.dtype])"
+      }
+    },
+    {
+      "from": "file://fraud-detection/data/feast/transaction_features.parquet#dest_balance_error",
+      "to": "feast://fraud-detection/transaction_features#dest_balance_error",
+      "class": "DIRECT",
+      "subtype": "IDENTITY",
+      "unit": "feast_repo",
+      "evidence": {
+        "path": "feast_repo/definitions.py",
+        "line": 48,
+        "text": "Field(name=definition.name, dtype=_DTYPE_MAP[definition.dtype])"
+      }
+    },
+    {
+      "from": "file://fraud-detection/data/feast/transaction_features.parquet#orig_balance_delta",
+      "to": "feast://fraud-detection/transaction_features#orig_balance_delta",
+      "class": "DIRECT",
+      "subtype": "IDENTITY",
+      "unit": "feast_repo",
+      "evidence": {
+        "path": "feast_repo/definitions.py",
+        "line": 48,
+        "text": "Field(name=definition.name, dtype=_DTYPE_MAP[definition.dtype])"
+      }
+    },
+    {
+      "from": "file://fraud-detection/data/feast/transaction_features.parquet#dest_balance_delta",
+      "to": "feast://fraud-detection/transaction_features#dest_balance_delta",
+      "class": "DIRECT",
+      "subtype": "IDENTITY",
+      "unit": "feast_repo",
+      "evidence": {
+        "path": "feast_repo/definitions.py",
+        "line": 48,
+        "text": "Field(name=definition.name, dtype=_DTYPE_MAP[definition.dtype])"
+      }
+    },
+    {
+      "from": "file://fraud-detection/data/feast/transaction_features.parquet#is_orig_balance_depleted",
+      "to": "feast://fraud-detection/transaction_features#is_orig_balance_depleted",
+      "class": "DIRECT",
+      "subtype": "IDENTITY",
+      "unit": "feast_repo",
+      "evidence": {
+        "path": "feast_repo/definitions.py",
+        "line": 48,
+        "text": "Field(name=definition.name, dtype=_DTYPE_MAP[definition.dtype])"
+      }
+    },
+    {
+      "from": "file://fraud-detection/data/feast/transaction_features.parquet#is_dest_balance_untouched",
+      "to": "feast://fraud-detection/transaction_features#is_dest_balance_untouched",
+      "class": "DIRECT",
+      "subtype": "IDENTITY",
+      "unit": "feast_repo",
+      "evidence": {
+        "path": "feast_repo/definitions.py",
+        "line": 48,
+        "text": "Field(name=definition.name, dtype=_DTYPE_MAP[definition.dtype])"
+      }
+    },
+    {
+      "from": "file://fraud-detection/data/feast/transaction_features.parquet#amount_to_orig_balance_ratio",
+      "to": "feast://fraud-detection/transaction_features#amount_to_orig_balance_ratio",
+      "class": "DIRECT",
+      "subtype": "IDENTITY",
+      "unit": "feast_repo",
+      "evidence": {
+        "path": "feast_repo/definitions.py",
+        "line": 48,
+        "text": "Field(name=definition.name, dtype=_DTYPE_MAP[definition.dtype])"
+      }
+    },
+    {
+      "from": "file://fraud-detection/data/feast/transaction_features.parquet#hour_of_day",
+      "to": "feast://fraud-detection/transaction_features#hour_of_day",
+      "class": "DIRECT",
+      "subtype": "IDENTITY",
+      "unit": "feast_repo",
+      "evidence": {
+        "path": "feast_repo/definitions.py",
+        "line": 48,
+        "text": "Field(name=definition.name, dtype=_DTYPE_MAP[definition.dtype])"
+      }
+    },
+    {
+      "from": "file://fraud-detection/data/feast/transaction_features.parquet#is_dest_merchant",
+      "to": "feast://fraud-detection/transaction_features#is_dest_merchant",
+      "class": "DIRECT",
+      "subtype": "IDENTITY",
+      "unit": "feast_repo",
+      "evidence": {
+        "path": "feast_repo/definitions.py",
+        "line": 48,
+        "text": "Field(name=definition.name, dtype=_DTYPE_MAP[definition.dtype])"
+      }
+    },
+    {
+      "from": "file://fraud-detection/data/feast/transaction_features.parquet#transaction_id",
+      "to": "feast://fraud-detection/transaction_features#transaction_id",
+      "class": "DIRECT",
+      "subtype": "IDENTITY",
+      "unit": "feast_repo",
+      "evidence": {
+        "path": "feast_repo/definitions.py",
+        "line": 32,
+        "text": "join_keys=[ENTITY_JOIN_KEY],"
+      }
+    },
+    {
+      "from": "file://fraud-detection/data/feast/transaction_features.parquet#event_timestamp",
+      "to": "feast://fraud-detection/transaction_features",
+      "class": "INDIRECT",
+      "subtype": "WINDOW",
+      "unit": "feast_repo",
+      "window": {
+        "kind": "ttl",
+        "ttl_seconds": 315360000,
+        "ttl_days": 3650,
+        "timestamp_field": "event_timestamp"
+      },
+      "evidence": {
+        "path": "feast_repo/definitions.py",
+        "line": 46,
+        "text": "ttl=timedelta(days=3650),"
+      }
+    }
+  ],
+  "mlflow_edges": [
+    {
+      "from": "feast://fraud-detection/transaction_features#orig_balance_error",
+      "to": "mlflow://fraud-detection/fraud-detection-classifier#orig_balance_error",
+      "class": "DIRECT",
+      "subtype": "IDENTITY",
+      "unit": "src/fraud_detection/models",
+      "evidence": {
+        "path": "src/fraud_detection/models/training.py",
+        "line": 172,
+        "text": "mlflow.log_dict({\"feature_names\": list(dataset.feature_names)}, \"feature_names.json\")"
+      }
+    },
+    {
+      "from": "feast://fraud-detection/transaction_features#dest_balance_error",
+      "to": "mlflow://fraud-detection/fraud-detection-classifier#dest_balance_error",
+      "class": "DIRECT",
+      "subtype": "IDENTITY",
+      "unit": "src/fraud_detection/models",
+      "evidence": {
+        "path": "src/fraud_detection/models/training.py",
+        "line": 172,
+        "text": "mlflow.log_dict({\"feature_names\": list(dataset.feature_names)}, \"feature_names.json\")"
+      }
+    },
+    {
+      "from": "feast://fraud-detection/transaction_features#orig_balance_delta",
+      "to": "mlflow://fraud-detection/fraud-detection-classifier#orig_balance_delta",
+      "class": "DIRECT",
+      "subtype": "IDENTITY",
+      "unit": "src/fraud_detection/models",
+      "evidence": {
+        "path": "src/fraud_detection/models/training.py",
+        "line": 172,
+        "text": "mlflow.log_dict({\"feature_names\": list(dataset.feature_names)}, \"feature_names.json\")"
+      }
+    },
+    {
+      "from": "feast://fraud-detection/transaction_features#dest_balance_delta",
+      "to": "mlflow://fraud-detection/fraud-detection-classifier#dest_balance_delta",
+      "class": "DIRECT",
+      "subtype": "IDENTITY",
+      "unit": "src/fraud_detection/models",
+      "evidence": {
+        "path": "src/fraud_detection/models/training.py",
+        "line": 172,
+        "text": "mlflow.log_dict({\"feature_names\": list(dataset.feature_names)}, \"feature_names.json\")"
+      }
+    },
+    {
+      "from": "feast://fraud-detection/transaction_features#is_orig_balance_depleted",
+      "to": "mlflow://fraud-detection/fraud-detection-classifier#is_orig_balance_depleted",
+      "class": "DIRECT",
+      "subtype": "IDENTITY",
+      "unit": "src/fraud_detection/models",
+      "evidence": {
+        "path": "src/fraud_detection/models/training.py",
+        "line": 172,
+        "text": "mlflow.log_dict({\"feature_names\": list(dataset.feature_names)}, \"feature_names.json\")"
+      }
+    },
+    {
+      "from": "feast://fraud-detection/transaction_features#is_dest_balance_untouched",
+      "to": "mlflow://fraud-detection/fraud-detection-classifier#is_dest_balance_untouched",
+      "class": "DIRECT",
+      "subtype": "IDENTITY",
+      "unit": "src/fraud_detection/models",
+      "evidence": {
+        "path": "src/fraud_detection/models/training.py",
+        "line": 172,
+        "text": "mlflow.log_dict({\"feature_names\": list(dataset.feature_names)}, \"feature_names.json\")"
+      }
+    },
+    {
+      "from": "feast://fraud-detection/transaction_features#amount_to_orig_balance_ratio",
+      "to": "mlflow://fraud-detection/fraud-detection-classifier#amount_to_orig_balance_ratio",
+      "class": "DIRECT",
+      "subtype": "IDENTITY",
+      "unit": "src/fraud_detection/models",
+      "evidence": {
+        "path": "src/fraud_detection/models/training.py",
+        "line": 172,
+        "text": "mlflow.log_dict({\"feature_names\": list(dataset.feature_names)}, \"feature_names.json\")"
+      }
+    },
+    {
+      "from": "feast://fraud-detection/transaction_features#hour_of_day",
+      "to": "mlflow://fraud-detection/fraud-detection-classifier#hour_of_day",
+      "class": "DIRECT",
+      "subtype": "IDENTITY",
+      "unit": "src/fraud_detection/models",
+      "evidence": {
+        "path": "src/fraud_detection/models/training.py",
+        "line": 172,
+        "text": "mlflow.log_dict({\"feature_names\": list(dataset.feature_names)}, \"feature_names.json\")"
+      }
+    },
+    {
+      "from": "feast://fraud-detection/transaction_features#is_dest_merchant",
+      "to": "mlflow://fraud-detection/fraud-detection-classifier#is_dest_merchant",
+      "class": "DIRECT",
+      "subtype": "IDENTITY",
+      "unit": "src/fraud_detection/models",
+      "evidence": {
+        "path": "src/fraud_detection/models/training.py",
+        "line": 172,
+        "text": "mlflow.log_dict({\"feature_names\": list(dataset.feature_names)}, \"feature_names.json\")"
+      }
+    },
+    {
+      "from": "file://fraud-detection/data/processed/train.parquet#step",
+      "to": "mlflow://fraud-detection/fraud-detection-classifier#step",
+      "class": "DIRECT",
+      "subtype": "IDENTITY",
+      "unit": "src/fraud_detection/models",
+      "evidence": {
+        "path": "src/fraud_detection/models/dataset.py",
+        "line": 55,
+        "text": "feature_names = tuple(c for c in train_df.columns if c != TARGET_COLUMN)"
+      }
+    },
+    {
+      "from": "file://fraud-detection/data/processed/train.parquet#amount",
+      "to": "mlflow://fraud-detection/fraud-detection-classifier#amount",
+      "class": "DIRECT",
+      "subtype": "IDENTITY",
+      "unit": "src/fraud_detection/models",
+      "evidence": {
+        "path": "src/fraud_detection/models/dataset.py",
+        "line": 55,
+        "text": "feature_names = tuple(c for c in train_df.columns if c != TARGET_COLUMN)"
+      }
+    },
+    {
+      "from": "file://fraud-detection/data/processed/train.parquet#oldbalanceOrg",
+      "to": "mlflow://fraud-detection/fraud-detection-classifier#oldbalanceOrg",
+      "class": "DIRECT",
+      "subtype": "IDENTITY",
+      "unit": "src/fraud_detection/models",
+      "evidence": {
+        "path": "src/fraud_detection/models/dataset.py",
+        "line": 55,
+        "text": "feature_names = tuple(c for c in train_df.columns if c != TARGET_COLUMN)"
+      }
+    },
+    {
+      "from": "file://fraud-detection/data/processed/train.parquet#newbalanceOrig",
+      "to": "mlflow://fraud-detection/fraud-detection-classifier#newbalanceOrig",
+      "class": "DIRECT",
+      "subtype": "IDENTITY",
+      "unit": "src/fraud_detection/models",
+      "evidence": {
+        "path": "src/fraud_detection/models/dataset.py",
+        "line": 55,
+        "text": "feature_names = tuple(c for c in train_df.columns if c != TARGET_COLUMN)"
+      }
+    },
+    {
+      "from": "file://fraud-detection/data/processed/train.parquet#oldbalanceDest",
+      "to": "mlflow://fraud-detection/fraud-detection-classifier#oldbalanceDest",
+      "class": "DIRECT",
+      "subtype": "IDENTITY",
+      "unit": "src/fraud_detection/models",
+      "evidence": {
+        "path": "src/fraud_detection/models/dataset.py",
+        "line": 55,
+        "text": "feature_names = tuple(c for c in train_df.columns if c != TARGET_COLUMN)"
+      }
+    },
+    {
+      "from": "file://fraud-detection/data/processed/train.parquet#newbalanceDest",
+      "to": "mlflow://fraud-detection/fraud-detection-classifier#newbalanceDest",
+      "class": "DIRECT",
+      "subtype": "IDENTITY",
+      "unit": "src/fraud_detection/models",
+      "evidence": {
+        "path": "src/fraud_detection/models/dataset.py",
+        "line": 55,
+        "text": "feature_names = tuple(c for c in train_df.columns if c != TARGET_COLUMN)"
+      }
+    },
+    {
+      "from": "file://fraud-detection/data/processed/train.parquet#isFlaggedFraud",
+      "to": "mlflow://fraud-detection/fraud-detection-classifier#isFlaggedFraud",
+      "class": "DIRECT",
+      "subtype": "IDENTITY",
+      "unit": "src/fraud_detection/models",
+      "evidence": {
+        "path": "src/fraud_detection/models/dataset.py",
+        "line": 55,
+        "text": "feature_names = tuple(c for c in train_df.columns if c != TARGET_COLUMN)"
+      }
+    },
+    {
+      "from": "kafka://fraud-detection/transactions#type",
+      "to": "mlflow://fraud-detection/fraud-detection-classifier#type_CASH_IN",
+      "class": "DIRECT",
+      "subtype": "TRANSFORMATION",
+      "unit": "src/fraud_detection/models",
+      "evidence": {
+        "path": "src/fraud_detection/data/preprocessing.py",
+        "line": 44,
+        "text": "dummies = pd.get_dummies(df[CATEGORICAL_COLUMN], prefix=CATEGORICAL_COLUMN)"
+      }
+    },
+    {
+      "from": "kafka://fraud-detection/transactions#type",
+      "to": "mlflow://fraud-detection/fraud-detection-classifier#type_CASH_OUT",
+      "class": "DIRECT",
+      "subtype": "TRANSFORMATION",
+      "unit": "src/fraud_detection/models",
+      "evidence": {
+        "path": "src/fraud_detection/data/preprocessing.py",
+        "line": 44,
+        "text": "dummies = pd.get_dummies(df[CATEGORICAL_COLUMN], prefix=CATEGORICAL_COLUMN)"
+      }
+    },
+    {
+      "from": "kafka://fraud-detection/transactions#type",
+      "to": "mlflow://fraud-detection/fraud-detection-classifier#type_DEBIT",
+      "class": "DIRECT",
+      "subtype": "TRANSFORMATION",
+      "unit": "src/fraud_detection/models",
+      "evidence": {
+        "path": "src/fraud_detection/data/preprocessing.py",
+        "line": 44,
+        "text": "dummies = pd.get_dummies(df[CATEGORICAL_COLUMN], prefix=CATEGORICAL_COLUMN)"
+      }
+    },
+    {
+      "from": "kafka://fraud-detection/transactions#type",
+      "to": "mlflow://fraud-detection/fraud-detection-classifier#type_PAYMENT",
+      "class": "DIRECT",
+      "subtype": "TRANSFORMATION",
+      "unit": "src/fraud_detection/models",
+      "evidence": {
+        "path": "src/fraud_detection/data/preprocessing.py",
+        "line": 44,
+        "text": "dummies = pd.get_dummies(df[CATEGORICAL_COLUMN], prefix=CATEGORICAL_COLUMN)"
+      }
+    },
+    {
+      "from": "kafka://fraud-detection/transactions#type",
+      "to": "mlflow://fraud-detection/fraud-detection-classifier#type_TRANSFER",
+      "class": "DIRECT",
+      "subtype": "TRANSFORMATION",
+      "unit": "src/fraud_detection/models",
+      "evidence": {
+        "path": "src/fraud_detection/data/preprocessing.py",
+        "line": 44,
+        "text": "dummies = pd.get_dummies(df[CATEGORICAL_COLUMN], prefix=CATEGORICAL_COLUMN)"
+      }
+    }
+  ],
+  "model_signature_evidence": [
+    {
+      "path": "src/fraud_detection/models/model_registry.py",
+      "line": 23,
+      "text": "DEFAULT_MODEL_NAME = \"fraud-detection-classifier\""
+    },
+    {
+      "path": "src/fraud_detection/models/training.py",
+      "line": 174,
+      "text": "signature = infer_signature(input_example, model.predict(input_example))"
+    },
+    {
+      "path": "src/fraud_detection/models/training.py",
+      "line": 175,
+      "text": "mlflow.sklearn.log_model("
+    },
+    {
+      "path": "configs/base.yaml",
+      "line": 12,
+      "text": "  data_processed: data/processed"
+    }
+  ],
+  "counts": {
+    "pyflink_edges": 19,
+    "feast_edges": 11,
+    "mlflow_edges": 21
+  }
+}

@@ -149,7 +149,17 @@ def _finalize_events(events, unit, repo, plugin, content_hash, input_hash, pr, *
     from .evidence import prepare_event
     finalized = []
     for original in events:
-        if original.get("eventType") != "EVIDENCE" or original.get("evidence", {}).get("source") != "ci_static":
+        if original.get("eventType") != "EVIDENCE":
+            raise ValueError("static extractors may emit only ci_static evidence")
+        evidence = original.get("evidence")
+        source = evidence.get("source") if isinstance(evidence, dict) else None
+        if plugin.name == "model-assisted":
+            if source == "declared":
+                if not isinstance(evidence.get("model"), dict):
+                    raise ValueError("model-assisted declared evidence requires evidence.model")
+            elif source != "ci_static":
+                raise ValueError("static extractors may emit only ci_static or declared model-assisted evidence")
+        elif source != "ci_static":
             raise ValueError("static extractors may emit only ci_static evidence")
         event = json.loads(canonical(original))
         event["producer"] = f"lineage-extractors/{plugin.name}@{plugin.version}"
@@ -173,6 +183,213 @@ def _unclaimed(item, section, config, repo):
     path = checked_path(item["path"])
     return UnitRef(f"unit://git/{config['repository']}/{path}", path, repo.files(path),
                    item.get("name", path), section, config["environment"])
+
+
+def _compute_proto_descriptor_diff(base_repo, commit_repo, base_unit, commit_unit, config):
+    """Run protobuf descriptor diff & classification inside an isolated worker."""
+    try:
+        from .extractors.protobuf.extractor import load_unit_descriptor_set
+        from .extractors.protobuf.mapper import extract_proto_nodes
+        from .extractors.protobuf.wire import FileDescriptorSetIR
+        from .services.classify.proto_sql import diff_and_classify_proto
+    except ImportError:
+        return None
+
+    try:
+        if base_unit is not None:
+            old_fds, _ = load_unit_descriptor_set(base_unit, base_repo.read_bytes, base_repo.config)
+        else:
+            old_fds = FileDescriptorSetIR(files=())
+        if commit_unit is not None:
+            new_fds, _ = load_unit_descriptor_set(commit_unit, commit_repo.read_bytes, config)
+        else:
+            new_fds = FileDescriptorSetIR(files=())
+    except (KeyError, ValueError, UnicodeDecodeError):
+        return None
+
+    if old_fds is None or new_fds is None:
+        return None
+
+    proto_cfg = config.get("protobuf", {}) if isinstance(config, dict) else {}
+    call_aliases = None
+    if isinstance(proto_cfg.get("call_aliases"), dict):
+        call_aliases = {
+            tuple(k.split(".", 1)): str(v)
+            for k, v in proto_cfg["call_aliases"].items()
+            if "." in k
+        }
+    topic_bindings = proto_cfg.get("topic_bindings") if isinstance(proto_cfg.get("topic_bindings"), dict) else None
+    env = config["environment"]
+
+    old_nodes = extract_proto_nodes(old_fds, environment=env, call_aliases=call_aliases, topic_bindings=topic_bindings)
+    new_nodes = extract_proto_nodes(new_fds, environment=env, call_aliases=call_aliases, topic_bindings=topic_bindings)
+    datasets = sorted({n.dataset_urn for n in old_nodes} | {n.dataset_urn for n in new_nodes})
+
+    classified = diff_and_classify_proto(
+        old_fds,
+        new_fds,
+        environment=env,
+        call_aliases=call_aliases,
+        topic_bindings=topic_bindings,
+    )
+    changes = []
+    seen = set()
+    for ch in classified:
+        if ch.get("raw_kind") == "package_renamed":
+            if not old_fds.files or not new_fds.files:
+                continue
+            targets = datasets or [ch["element"]]
+            for ds in targets:
+                item = {
+                    "element": ds,
+                    "kind": "renamed",
+                    "from": ch.get("from"),
+                    "to": ch.get("to"),
+                    "class": "potentially_breaking",
+                }
+                sig = (item["element"], item["kind"], item["from"], item["to"], item["class"])
+                if sig not in seen:
+                    seen.add(sig)
+                    changes.append(item)
+        else:
+            item = {
+                "element": ch["element"],
+                "kind": ch["kind"],
+                "from": ch.get("from"),
+                "to": ch.get("to"),
+                "class": ch["class"],
+            }
+            sig = (item["element"], item["kind"], item["from"], item["to"], item["class"])
+            if sig not in seen:
+                seen.add(sig)
+                changes.append(item)
+    return {"changes": changes, "datasets": datasets}
+
+
+def _persist_proposed_base_and_diffs(*, overlay_dir, repo, base_repo, config, pr, registry, stub,
+                                     previous, cached_commit, found, next_units, manifest_rows,
+                                     started, deadline, unit_seconds):
+    base_cfg = base_repo.config if isinstance(base_repo.config, dict) else config
+    base_descriptors = [(section, item) for section in ("services", "schemas", "projects")
+                        for item in base_cfg.get(section, [])]
+    base_found = []
+    seen_base_urns = set()
+    expected_prefix = f"unit://git/{config['repository']}/"
+    for plugin in registry.values():
+        paths = [item["path"] for _, item in base_descriptors
+                 if stub or not item.get("extractors") or plugin.name in item["extractors"]]
+        if not paths:
+            continue
+        try:
+            detected = isolated(lambda: plugin.detect(base_repo, paths), max(0.1, min(10, deadline - time.monotonic())))
+            if not isinstance(detected, list):
+                continue
+            for section, item in base_descriptors:
+                if plugin.name in item.get("extractors", []) and not any(
+                        isinstance(unit, UnitRef) and (unit.path == item["path"] or unit.path.startswith(item["path"].rstrip("/") + "/"))
+                        for unit in detected):
+                    detected.append(_unclaimed(item, section, base_cfg, base_repo))
+            for unit in detected:
+                if not isinstance(unit, UnitRef) or not any(unit.path == p or unit.path.startswith(p.rstrip("/") + "/") for p in paths):
+                    continue
+                if not unit.urn.startswith(expected_prefix) or unit.urn != expected_prefix + checked_path(unit.path):
+                    continue
+                if not all(path in base_repo.files(unit.path) for path in unit.files):
+                    continue
+                if unit.urn not in seen_base_urns:
+                    seen_base_urns.add(unit.urn)
+                    base_found.append((unit, plugin))
+        except (WorkerFailure, ValueError, KeyError, TypeError):
+            continue
+
+    base_units = {}
+    base_pb_units = {}
+    base_meta = {}
+    for index, (b_unit, b_plugin) in enumerate(sorted(base_found, key=lambda entry: entry[0].urn)):
+        try:
+            remaining = max(0.2, deadline - time.monotonic())
+            allowance = min(unit_seconds if unit_seconds is not None else remaining / max(1, len(base_found) - index), remaining)
+            b_ch = _hash_files(base_repo, b_unit.files)
+            b_refs = isolated(lambda: b_plugin.inputs(b_unit), allowance)
+            if not all(isinstance(ref, InputRef) for ref in b_refs):
+                continue
+            b_ish = digest({"schemas": _hash_files(base_repo, [ref.path for ref in b_refs]),
+                            "identity": {"name": b_unit.name, "kind": b_unit.kind, "environment": b_unit.environment}})
+            base_meta[b_unit.urn] = (b_ch, b_ish)
+            if b_plugin.name == "protobuf":
+                base_pb_units[b_unit.urn] = b_unit
+            b_row = {"urn": b_unit.urn, "extractor": b_plugin.name, "extractor_version": b_plugin.version,
+                     "content_hash": b_ch, "input_schema_hash": b_ish, "status": "extracted"}
+            prior = previous.get(b_unit.urn)
+            if cached_commit == base_repo.commit and prior and prior.get("complete") and _unit_key(prior["manifest"]) == _unit_key(b_row):
+                base_units[b_unit.urn] = prior
+                continue
+            cur = next_units.get(b_unit.urn)
+            if cur and cur.get("complete") and _unit_key(cur["manifest"]) == _unit_key(b_row):
+                b_events = _finalize_events(cur["snapshot"]["events"], b_unit, base_repo, b_plugin, b_ch, b_ish, None)
+            else:
+                b_events = isolated(lambda: list(b_plugin.extract(b_unit, ExtractContext(base_repo, time.monotonic() + allowance))), allowance)
+                b_events = _finalize_events(b_events, b_unit, base_repo, b_plugin, b_ch, b_ish, None)
+            b_row["events"] = len(b_events)
+            b_snap = _snapshot(b_unit, b_plugin, b_events, base_repo, generation=1, recorded_at=started)
+            base_units[b_unit.urn] = {"manifest": b_row, "complete": True, "snapshot": b_snap}
+        except (WorkerFailure, ValueError, KeyError, TypeError):
+            continue
+
+    _write(overlay_dir / "base-units.json", {
+        "repository": config["repository"],
+        "pr": pr,
+        "base": base_repo.commit,
+        "commit": repo.commit,
+        "units": base_units,
+    })
+
+    commit_pb_units = {}
+    commit_meta = {}
+    for unit, plugin, unresolved in found:
+        row = manifest_rows.get(unit.urn)
+        if plugin.name == "protobuf" and not unresolved and row and row.get("status") in ("extracted", "unchanged"):
+            commit_pb_units[unit.urn] = unit
+            commit_meta[unit.urn] = (row["content_hash"], row["input_schema_hash"])
+
+    desc_diffs_path = overlay_dir / "descriptor-diffs.json"
+    all_pb_urns = sorted(set(base_pb_units) | set(commit_pb_units))
+    if all_pb_urns:
+        covered_units = []
+        covered_datasets = set()
+        descriptor_changes = []
+        for pb_urn in all_pb_urns:
+            b_unit = base_pb_units.get(pb_urn)
+            c_unit = commit_pb_units.get(pb_urn)
+            if b_unit is not None and c_unit is not None and base_meta.get(pb_urn) == commit_meta.get(pb_urn):
+                covered_units.append(pb_urn)
+                continue
+            try:
+                allowance = max(0.5, min(10.0, deadline - time.monotonic()))
+                diff_res = isolated(
+                    lambda: _compute_proto_descriptor_diff(base_repo, repo, b_unit, c_unit, config),
+                    allowance,
+                )
+            except (WorkerFailure, ValueError, KeyError, TypeError):
+                diff_res = None
+            if isinstance(diff_res, dict):
+                covered_units.append(pb_urn)
+                covered_datasets.update(diff_res.get("datasets", []))
+                descriptor_changes.extend(diff_res.get("changes", []))
+        if covered_units:
+            _write(desc_diffs_path, {
+                "repository": config["repository"],
+                "pr": pr,
+                "base": base_repo.commit,
+                "commit": repo.commit,
+                "units": covered_units,
+                "datasets": sorted(covered_datasets),
+                "changes": descriptor_changes,
+            })
+        else:
+            desc_diffs_path.unlink(missing_ok=True)
+    else:
+        desc_diffs_path.unlink(missing_ok=True)
 
 
 def scan(*, repository_dir: str | Path, stage: str, commit: str, base: str | None = None,
@@ -214,8 +431,19 @@ def scan(*, repository_dir: str | Path, stage: str, commit: str, base: str | Non
             record["errors"] = errors
             raise ValueError("configuration: scan unavailable until the named fields are fixed")
         repo = replace(repo, config=config, exclude=tuple(config.get("exclude", [])))
+        base_repo = None
         if base:
-            base = RepoView.from_git(directory, base).commit
+            base_repo = RepoView.from_git(directory, base)
+            base = base_repo.commit
+            cfg_path = checked_path(config_path)
+            if cfg_path in base_repo.files():
+                base_cfg, base_errs = read_config(base_repo.read_bytes(cfg_path))
+                if base_cfg and not base_errs:
+                    base_repo = replace(base_repo, config=base_cfg, exclude=tuple(base_cfg.get("exclude", [])))
+                else:
+                    base_repo = replace(base_repo, config=config, exclude=tuple(config.get("exclude", [])))
+            else:
+                base_repo = replace(base_repo, config=config, exclude=tuple(config.get("exclude", [])))
         manifest = {"repository": config["repository"], "commit": repo.commit, "base": base,
                     "stage": stage, "pr": pr, "started": started, "finished": started,
                     "runner": "lineage-ci@" + VERSION, "units": [], "outcome": "unavailable"}
@@ -237,7 +465,9 @@ def scan(*, repository_dir: str | Path, stage: str, commit: str, base: str | Non
             return SnapshotPublisher(snapshot_root, sink=sink)
         registry = registry or PluginRegistry()
         if stub and not registry.get("stub"):
-            registry.register(StubExtractor(), stub_fixture(), deadline)
+            if not registry.register(StubExtractor(), stub_fixture(), deadline):
+                record["conformance_rejected"] = registry.rejected
+                raise RuntimeError("stub extractor conformance or isolation unavailable")
         elif not registry.values():
             registry.discover(deadline)
         record["conformance_rejected"] = registry.rejected
@@ -456,6 +686,24 @@ def scan(*, repository_dir: str | Path, stage: str, commit: str, base: str | Non
                                 "units": next_units})
         elif stage == "proposed" and not partial:
             _write(overlay_path, {"repository": config["repository"], "pr": pr, "commit": repo.commit, "units": next_units})
+            if base_repo is not None:
+                _persist_proposed_base_and_diffs(
+                    overlay_dir=overlay_path.parent,
+                    repo=repo,
+                    base_repo=base_repo,
+                    config=config,
+                    pr=pr,
+                    registry=registry,
+                    stub=stub,
+                    previous=previous,
+                    cached_commit=cached.get("commit") if cached else None,
+                    found=found,
+                    next_units=next_units,
+                    manifest_rows=manifest_rows,
+                    started=started,
+                    deadline=deadline,
+                    unit_seconds=unit_seconds,
+                )
     except Exception as error:
         # Deliberately omit arbitrary exception text: collectors can carry literals.
         if isinstance(error, ValueError) and str(error).startswith(("stage:", "pr:", "configuration:", "transport:", "state:", "extractors:")):

@@ -22,6 +22,31 @@ test = ["pytest==9.0.2", "hypothesis==6.148.7", "openapi-spec-validator==0.9.0",
 [project.scripts]
 lineage-ci = "lineage.ci:main"
 lineage-eval = "lineage.evaluation:main"
+lineage-api = "lineage.services.api:main"
+
+[project.entry-points."lineage_ci.extractors"]
+"dbt-sql" = "lineage.extractors.dbt_sql:extractor"
+"protobuf" = "lineage.extractors.protobuf:extractor"
+"bi-exposure" = "lineage.extractors.bi:extractor"
+"go-assembly" = "lineage.extractors.service_fields:go_extractor"
+"kotlin-fields" = "lineage.extractors.service_fields:kotlin_extractor"
+"ef-core-orm" = "lineage.extractors.orm:extractor"
+"model-assisted" = "lineage.extractors.model_assisted:extractor"
+"pyflink" = "lineage.extractors.stream.pyflink:extractor"
+"feast" = "lineage.extractors.features.feast:feast_extractor"
+"mlflow" = "lineage.extractors.features.mlflow:mlflow_extractor"
+
+[project.entry-points."lineage_ci.conformance"]
+"dbt-sql" = "lineage.extractors.dbt_sql:conformance_fixture"
+"protobuf" = "lineage.extractors.protobuf:conformance_fixture"
+"bi-exposure" = "lineage.extractors.bi:conformance_fixture"
+"go-assembly" = "lineage.extractors.service_fields:go_conformance_fixture"
+"kotlin-fields" = "lineage.extractors.service_fields:kotlin_conformance_fixture"
+"ef-core-orm" = "lineage.extractors.orm:conformance_fixture"
+"model-assisted" = "lineage.extractors.model_assisted:conformance_fixture"
+"pyflink" = "lineage.extractors.stream.pyflink:conformance_fixture"
+"feast" = "lineage.extractors.features.feast:feast_conformance_fixture"
+"mlflow" = "lineage.extractors.features.mlflow:mlflow_conformance_fixture"
 
 [tool.setuptools.packages.find]
 where = ["src"]

@@ -1,0 +1,88 @@
+# Metadata-only OpenTelemetry Collector configuration for ${producer_name}
+# Enforces XC-1 (zero payload values/PII stored), S-XC-08 (attribute redaction),
+# and XC-3 (async bounded droppable export).
+# Explicitly omits docker_stats and host_metrics receivers.
+
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+      http:
+        endpoint: 0.0.0.0:4318
+
+processors:
+  memory_limiter:
+    check_interval: 1s
+    limit_mib: 512
+    spike_limit_mib: 128
+
+  attributes/redact_pii:
+    actions:
+      - key: demo.payment.card_cvv
+        action: delete
+      - key: demo.payment.card_number
+        action: delete
+      - key: credit_card.number
+        action: delete
+      - key: credit_card.cvv
+        action: delete
+      - key: user.email
+        action: delete
+      - key: db.statement.parameters
+        action: delete
+      - key: http.request.body
+        action: delete
+      - key: url.query
+        action: delete
+      - key: authorization
+        action: delete
+      - key: cookie
+        action: delete
+
+  transform/metadata_only:
+    trace_statements:
+      - context: span
+        statements:
+          - delete_matching_keys(attributes, "^(db\\.statement\\.parameters\\.|http\\.request\\.body\\.|credit_card\\.|demo\\.payment\\.card_).*")
+
+  batch:
+    timeout: 1s
+    send_batch_size: 512
+
+connectors:
+  servicegraph:
+    latency_histogram_buckets: [10ms, 100ms, 1s, 10s]
+    store:
+      ttl: 30s
+      max_items: 5000
+    metrics_flush_interval: 15s
+
+exporters:
+  otlphttp/lineage_platform:
+    endpoint: ${platform_otlp_endpoint}
+    timeout: 2s
+    sending_queue:
+      enabled: true
+      num_consumers: 4
+      queue_size: 1000
+    retry_on_failure:
+      enabled: true
+      initial_interval: 500ms
+      max_interval: 2s
+      max_elapsed_time: 10s
+
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter, attributes/redact_pii, transform/metadata_only, batch]
+      exporters: [servicegraph, otlphttp/lineage_platform]
+    metrics:
+      receivers: [otlp, servicegraph]
+      processors: [memory_limiter, attributes/redact_pii, batch]
+      exporters: [otlphttp/lineage_platform]
+    logs:
+      receivers: [otlp]
+      processors: [memory_limiter, attributes/redact_pii, batch]
+      exporters: [otlphttp/lineage_platform]

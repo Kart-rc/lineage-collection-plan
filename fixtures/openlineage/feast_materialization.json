@@ -1,0 +1,215 @@
+{
+  "eventType": "COMPLETE",
+  "eventTime": "2026-11-27T14:20:00Z",
+  "run": {
+    "runId": "9f6b1c80-1a2b-4c3d-9e4f-000000000001"
+  },
+  "job": {
+    "namespace": "feast://fraud-detection",
+    "name": "materialize_transaction_features"
+  },
+  "inputs": [
+    {
+      "namespace": "kafka://fraud-detection",
+      "name": "transactions"
+    }
+  ],
+  "outputs": [
+    {
+      "namespace": "feast://fraud-detection",
+      "name": "transaction_features",
+      "facets": {
+        "columnLineage": {
+          "_producer": "https://github.com/feast-dev/feast/tree/v0.65.0",
+          "_schemaURL": "https://openlineage.io/spec/facets/1-2-0/ColumnLineageDatasetFacet.json#/$defs/ColumnLineageDatasetFacet",
+          "fields": {
+            "amount": {
+              "inputFields": [
+                {
+                  "namespace": "kafka://fraud-detection",
+                  "name": "transactions",
+                  "field": "amount",
+                  "transformations": [
+                    {
+                      "type": "DIRECT",
+                      "subtype": "IDENTITY",
+                      "masking": false
+                    }
+                  ]
+                }
+              ]
+            },
+            "type": {
+              "inputFields": [
+                {
+                  "namespace": "kafka://fraud-detection",
+                  "name": "transactions",
+                  "field": "type",
+                  "transformations": [
+                    {
+                      "type": "DIRECT",
+                      "subtype": "IDENTITY",
+                      "masking": false
+                    }
+                  ]
+                }
+              ]
+            },
+            "nameOrig": {
+              "inputFields": [
+                {
+                  "namespace": "kafka://fraud-detection",
+                  "name": "transactions",
+                  "field": "nameOrig",
+                  "transformations": [
+                    {
+                      "type": "DIRECT",
+                      "subtype": "IDENTITY",
+                      "masking": false
+                    }
+                  ]
+                }
+              ]
+            },
+            "nameDest": {
+              "inputFields": [
+                {
+                  "namespace": "kafka://fraud-detection",
+                  "name": "transactions",
+                  "field": "nameDest",
+                  "transformations": [
+                    {
+                      "type": "DIRECT",
+                      "subtype": "IDENTITY",
+                      "masking": false
+                    }
+                  ]
+                }
+              ]
+            },
+            "nameOrig_hash": {
+              "inputFields": [
+                {
+                  "namespace": "kafka://fraud-detection",
+                  "name": "transactions",
+                  "field": "nameOrig",
+                  "transformations": [
+                    {
+                      "type": "DIRECT",
+                      "subtype": "TRANSFORMATION",
+                      "description": "sha256_hash(nameOrig)",
+                      "masking": true
+                    }
+                  ]
+                }
+              ]
+            },
+            "orig_balance_error": {
+              "inputFields": [
+                {
+                  "namespace": "kafka://fraud-detection",
+                  "name": "transactions",
+                  "field": "oldbalanceOrg",
+                  "transformations": [
+                    {
+                      "type": "DIRECT",
+                      "subtype": "TRANSFORMATION",
+                      "description": "newbalanceOrig + amount - oldbalanceOrg",
+                      "masking": false
+                    }
+                  ]
+                },
+                {
+                  "namespace": "kafka://fraud-detection",
+                  "name": "transactions",
+                  "field": "amount",
+                  "transformations": [
+                    {
+                      "type": "DIRECT",
+                      "subtype": "TRANSFORMATION",
+                      "description": "newbalanceOrig + amount - oldbalanceOrg",
+                      "masking": false
+                    }
+                  ]
+                },
+                {
+                  "namespace": "kafka://fraud-detection",
+                  "name": "transactions",
+                  "field": "newbalanceOrig",
+                  "transformations": [
+                    {
+                      "type": "DIRECT",
+                      "subtype": "TRANSFORMATION",
+                      "description": "newbalanceOrig + amount - oldbalanceOrg",
+                      "masking": false
+                    }
+                  ]
+                }
+              ]
+            },
+            "orig_txn_count_1h": {
+              "inputFields": [
+                {
+                  "namespace": "kafka://fraud-detection",
+                  "name": "transactions",
+                  "field": "amount",
+                  "transformations": [
+                    {
+                      "type": "DIRECT",
+                      "subtype": "AGGREGATION",
+                      "description": "count(amount) over 1h",
+                      "masking": false
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          "dataset": [
+            {
+              "namespace": "kafka://fraud-detection",
+              "name": "transactions",
+              "field": "amount",
+              "transformations": [
+                {
+                  "type": "INDIRECT",
+                  "subtype": "FILTER",
+                  "description": "amount > 0",
+                  "masking": false
+                }
+              ]
+            },
+            {
+              "namespace": "kafka://fraud-detection",
+              "name": "transactions",
+              "field": "step",
+              "transformations": [
+                {
+                  "type": "INDIRECT",
+                  "subtype": "WINDOW",
+                  "description": "rolling 1h window by step",
+                  "masking": false
+                }
+              ]
+            },
+            {
+              "namespace": "kafka://fraud-detection",
+              "name": "transactions",
+              "field": "type",
+              "transformations": [
+                {
+                  "type": "INDIRECT",
+                  "subtype": "CONDITIONAL",
+                  "description": "case when type in transfer/cash_out",
+                  "masking": false
+                }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "producer": "https://github.com/feast-dev/feast/tree/v0.65.0",
+  "schemaURL": "https://openlineage.io/spec/1-0-2/OpenLineage.json#/$defs/RunEvent"
+}

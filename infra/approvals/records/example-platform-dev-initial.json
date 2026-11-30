@@ -1,0 +1,27 @@
+{
+  "approval_id": "APR-2026-11-28-platform-dev-001",
+  "environment": "dev",
+  "plan_diff_sha256": "sha256:406bd3b4620925016383c4d07ed1c3f3adedc270f9bee468a9a984eea4de64c7",
+  "plan_summary": {
+    "add": 98,
+    "change": 0,
+    "destroy": 0
+  },
+  "approver_name": "Priya Natarajan",
+  "approver_email": "priya.natarajan@example.com",
+  "approved_at": "2026-11-28T21:15:00Z",
+  "policy_check_findings": 0,
+  "applied": false,
+  "modules_touched": [
+    "kms",
+    "vpc",
+    "neptune",
+    "msk",
+    "aurora",
+    "archive_s3_iceberg",
+    "opensearch",
+    "eks_irsa",
+    "bedrock_egress"
+  ],
+  "notes": "Seeded initial dry-run plan review artifact for dev platform topology (applied: false)."
+}

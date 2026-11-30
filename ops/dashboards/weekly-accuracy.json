@@ -1,0 +1,115 @@
+{
+  "schemaVersion": "1.0.0",
+  "dashboardId": "lineage-weekly-accuracy",
+  "title": "Lineage Weekly Accuracy Publication (BL-6, IA-8, IR-5)",
+  "refreshIntervalSeconds": 300,
+  "slos": {
+    "weekly_publication_max_age_days": 7,
+    "field_edges_precision_floor": 0.90,
+    "field_edges_recall_floor": 0.90,
+    "deterministic_hops_precision_floor": 0.95,
+    "deterministic_hops_recall_floor": 0.95,
+    "service_edges_precision_floor": 0.95,
+    "service_edges_recall_floor": 0.90,
+    "model_assisted_precision_floor": 0.80,
+    "replay_consumer_recall_floor": 0.80,
+    "rank_first_share_floor": 0.70,
+    "rank_top3_share_floor": 0.90
+  },
+  "panels": [
+    {
+      "panelId": "acc-weekly-freshness",
+      "title": "Weekly Accuracy Publication Staleness (<= 7d)",
+      "metric": "WeeklyAccuracyReportAgeDays",
+      "awsNamespace": "Lineage/Accuracy",
+      "localMetric": "lineage.accuracy.weekly_report_age_days",
+      "dimensions": {
+        "EKSCluster": "lineage-dev-eks",
+        "BucketName": "lineage-dev-evidence-lake"
+      },
+      "unit": "Days",
+      "threshold": { "warning": 6, "critical": 7 },
+      "linkedAlarms": ["ALM-09"]
+    },
+    {
+      "panelId": "acc-field-edges",
+      "title": "Field Edges Precision & Recall (Floor >= 0.90 / 0.90)",
+      "metric": "FieldEdgePrecision",
+      "awsNamespace": "Lineage/Accuracy",
+      "localMetric": "lineage.extractor.accuracy_precision",
+      "dimensions": {
+        "Family": "field_edges"
+      },
+      "unit": "Ratio",
+      "threshold": { "warning": 0.92, "critical": 0.90 },
+      "linkedAlarms": ["ALM-03", "ALM-09"]
+    },
+    {
+      "panelId": "acc-deterministic-hops",
+      "title": "Deterministic Hops (protobuf, ef-core-orm) Floor >= 0.95 / 0.95",
+      "metric": "DeterministicHopPrecision",
+      "awsNamespace": "Lineage/Accuracy",
+      "localMetric": "lineage.accuracy.deterministic_hops_precision",
+      "dimensions": {
+        "Extractors": ["protobuf", "ef-core-orm"]
+      },
+      "unit": "Ratio",
+      "threshold": { "warning": 0.96, "critical": 0.95 },
+      "linkedAlarms": ["ALM-03", "ALM-09"]
+    },
+    {
+      "panelId": "acc-service-edges",
+      "title": "Service Edges Precision >= 0.95 & Recall >= 0.90",
+      "metric": "ServiceEdgePrecision",
+      "awsNamespace": "Lineage/Accuracy",
+      "localMetric": "lineage.accuracy.service_edges_precision",
+      "dimensions": {
+        "EKSCluster": "lineage-dev-eks"
+      },
+      "unit": "Ratio",
+      "threshold": { "warning": 0.96, "critical": 0.95 },
+      "linkedAlarms": ["ALM-09"]
+    },
+    {
+      "panelId": "acc-model-assisted",
+      "title": "Model-Assisted Extractor Precision Floor >= 0.80",
+      "metric": "ModelAssistedPrecision",
+      "awsNamespace": "Lineage/Accuracy",
+      "localMetric": "lineage.accuracy.model_assisted_precision",
+      "dimensions": {
+        "Service": "model-assisted-extractor",
+        "BedrockEndpoint": "bedrock-runtime-vpce"
+      },
+      "unit": "Ratio",
+      "threshold": { "warning": 0.82, "critical": 0.80 },
+      "linkedAlarms": ["ALM-03", "ALM-09"]
+    },
+    {
+      "panelId": "acc-replay-and-rca",
+      "title": "Change Replay Recall (>= 0.80) & RCA Rank-1 (>= 0.70) / Top-3 (>= 0.90)",
+      "metric": "RCARankFirstShare",
+      "awsNamespace": "Lineage/Accuracy",
+      "localMetric": "lineage.accuracy.rca_rank_first_share",
+      "dimensions": {
+        "Services": ["impact-service", "rca-service"]
+      },
+      "unit": "Ratio",
+      "threshold": { "warning": 0.75, "critical": 0.70 },
+      "linkedAlarms": ["ALM-09"]
+    },
+    {
+      "panelId": "acc-opaque-and-disputes",
+      "title": "Opaque Gaps & Owner Reconciliation Queue Depth",
+      "metric": "DisputedEdgesQueueDepth",
+      "awsNamespace": "Lineage/Accuracy",
+      "localMetric": "lineage.reconcile.disputed_queue_depth",
+      "dimensions": {
+        "DBClusterIdentifier": "lineage-dev-aurora",
+        "Service": "reconciler"
+      },
+      "unit": "Count",
+      "threshold": { "warning": 25, "critical": 100 },
+      "linkedAlarms": []
+    }
+  ]
+}
