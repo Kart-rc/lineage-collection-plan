@@ -17,10 +17,7 @@ The one step every onboarded repository runs. It validates .lineage.yaml, detect
 
 ## Outputs
 
-- planned:lineage-ci/ (CLI
-- GitHub Action wrapper
-- stub extractor
-- conformance suite)
+- planned:lineage-ci/ (the CLI, the GitHub Action wrapper, the stub extractor and the conformance suite)
 
 ## Must hold
 

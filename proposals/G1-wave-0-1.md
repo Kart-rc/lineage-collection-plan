@@ -1,9 +1,9 @@
 # Wave 0/1 design directions approved
 
 Status: the user approved all four directions with "approve all 4" on
-28 November 2026. Precise amendments and implementation are prepared locally.
-The [amendment record](../factory/gates/proposed/G1-amendment-3-2026-11-28.md)
-remains subject to human merge and does not grant G2/G3/G4 approval.
+28 November 2026. The amendments merged in PR #8, and the
+[amendment record](../factory/gates/G1-amendment-3-2026-11-28.md) was signed at G1 on
+30 November 2026 (D42). It does not grant G2/G3/G4 approval.
 
 ## Approved directions
 

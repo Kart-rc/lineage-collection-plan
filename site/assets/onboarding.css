@@ -390,6 +390,8 @@ main {
 
 .wb-section {
   display: grid;
+  /* minmax(0, 1fr): the track follows the screen, not its widest content (phone overflow fix) */
+  grid-template-columns: minmax(0, 1fr);
   gap: 18px;
   scroll-margin-top: 72px;
   border-top: 2px solid var(--ink);
@@ -496,6 +498,8 @@ main {
 
 /* Cards & Ledger grid */
 .card {
+  min-width: 0;
+  overflow-wrap: anywhere;
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 12px;
@@ -513,7 +517,7 @@ main {
 
 @media (max-width: 820px) {
   .ledger-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 

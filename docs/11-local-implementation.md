@@ -156,8 +156,8 @@ historical captures remain separate acceptance requirements.
 
 The user approved all four directions: complete-unit transport, expression-change
 sets, normalized manifest parity, and companion conformance fixtures. Their exact
-[contract amendment](../factory/gates/proposed/G1-amendment-3-2026-11-28.md) is
-prepared for human merge. The candidate implements the amended contracts.
+[contract amendment](../factory/gates/G1-amendment-3-2026-11-28.md) merged in PR #8
+and was signed at G1 on 30 November 2026 (D42). The candidate implements the amended contracts.
 
 The CI publisher and worker share the snapshot archive root. For Kafka publication,
 run `lineage-ci scan` with `--transport kafka --snapshot-root PATH --broker HOST`;

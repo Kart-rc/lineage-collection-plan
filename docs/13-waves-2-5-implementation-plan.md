@@ -2,7 +2,7 @@
 
 **Status:** Implementation plan for the Waves 2–5 candidate built on branch `codex/waves-2-5-implementation` from `codex/wave-0-1-candidate-review` (`0d6b827`). This document plans local and twin-compatible implementation and verification; it does **not** record a merged G1 amendment, G2 change approval, G3 oracle update, or G4 release approval, and it preserves all protected paths in [`factory/constitution.md`](../factory/constitution.md) untouched.
 
-See also: [spec pack](../factory/README.md), [parameters](../factory/parameters.yaml), [work packages](../factory/work-packages/work-packages.yaml), [component build sheet](09-component-build-sheet.md), [build decisions](08-build-decisions.md), [local Wave 0–1 guide](11-local-implementation.md), [Wave 0–1 review guide](12-wave-0-1-review.md), and [proposed G1 amendment 3](../factory/gates/proposed/G1-amendment-3-2026-11-28.md).
+See also: [spec pack](../factory/README.md), [parameters](../factory/parameters.yaml), [work packages](../factory/work-packages/work-packages.yaml), [component build sheet](09-component-build-sheet.md), [build decisions](08-build-decisions.md), [local Wave 0–1 guide](11-local-implementation.md), [Wave 0–1 review guide](12-wave-0-1-review.md), and [G1 amendment 3](../factory/gates/G1-amendment-3-2026-11-28.md) (signed 30 November 2026).
 
 ---
 
@@ -36,7 +36,7 @@ Branch `0d6b827` implements Wave 0–1 under `src/lineage/` (`pyproject.toml` `w
 | `service_edges.py`, `collector.py` | OTel span walk (`CALLS`), topic join (`PRODUCES`/`CONSUMES`), Envoy ingress, bounded `RLIMIT_AS` JSONL bridge. | `WP-26` pairs with `service_edges.py` using SQLGlot on `db_span` and `pg_stat_statements`; `WP-41` extracts `LOCK TABLE ... ACCESS EXCLUSIVE` spans. `collector.py` remains unmodified. |
 | `evaluation.py` | `lineage-eval` (`score`, `replay`, `release`, aggregate-only holdout interface). | Evaluates Wave 2 accuracy (`BL-6`), Wave 3 `replay changes` (`IA-8`), Wave 4 `replay incidents` (`IR-5`), and G4 `release` hard-zero/no-lost-case checks. |
 
-**Pending contract note:** `factory/gates/proposed/G1-amendment-3-2026-11-28.md` (`proposals/G1-wave-0-1.md`) captures the four user-approved contract directions implemented on `0d6b827` (`unit-snapshot` boundary, `lineage.changes` v2 `expressionHashes`, normalized manifest parity, and `lineage_ci.conformance` companion fixtures) awaiting human merge into `factory/gates/`.
+**Contract note:** `factory/gates/G1-amendment-3-2026-11-28.md` (`proposals/G1-wave-0-1.md`) records the four user-approved contract directions implemented on `0d6b827` (`unit-snapshot` boundary, `lineage.changes` v2 `expressionHashes`, normalized manifest parity, and `lineage_ci.conformance` companion fixtures). It was signed at G1 on 30 November 2026 (D42).
 
 ---
 
