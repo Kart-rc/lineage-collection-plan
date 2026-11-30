@@ -469,7 +469,7 @@
 
             <rect x="592" y="24" width="150" height="66" rx="8" fill="none" stroke="currentColor" stroke-width="1.5" />
             <text x="667" y="52" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">4. ODCS Gate</text>
-            <text x="667" y="70" text-anchor="middle" font-size="11" fill="currentColor">warn / block / fail-open</text>
+            <text x="667" y="70" text-anchor="middle" font-size="11" fill="currentColor">must-not-flow always blocks</text>
             <line x1="742" y1="57" x2="776" y2="57" stroke="currentColor" stroke-width="1.5" />
 
             <rect x="776" y="24" width="136" height="66" rx="8" fill="none" stroke="currentColor" stroke-width="1.5" />
@@ -495,9 +495,9 @@
             <div class="field">
               <label for="sim-gate-mode">PR Gate Mode</label>
               <select id="sim-gate-mode">
+                <option value="observe">observe (record only; must-not-flow still blocks)</option>
                 <option value="warn">warn (initial)</option>
-                <option value="block" selected>block (certified tier-1)</option>
-                <option value="observe">observe</option>
+                <option value="block" selected>block (tier 1, after the warn period)</option>
               </select>
             </div>
             <div class="field">
@@ -508,7 +508,7 @@
                 <option value="c2_package_rename">C2 package_renamed (wire-compatible)</option>
                 <option value="c8_sql_whitespace">C8 formatting-only SQL (exprHash invariant)</option>
                 <option value="safe_additive">C13 additive optional field</option>
-                <option value="must_not_flow">Must-not-flow active violation (CVV -&gt; orders)</option>
+                <option value="must_not_flow">Must-not-flow active violation (CVV -&gt; orders; blocks in every mode)</option>
                 <option value="unparsed_rust">Rust shipping service (UNPARSED_LANGUAGE opaque)</option>
               </select>
             </div>

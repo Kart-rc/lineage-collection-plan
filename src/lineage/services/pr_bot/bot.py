@@ -50,7 +50,8 @@ def post_impact_comment(
     comment_record = prov.post_comment(repository, pr, formatted["markdown"], metadata=formatted)
     gate = formatted["gate"]
     gate_result = gate.get("result", "pass")
-    conclusion = "failure" if (gate.get("mode") == "block" and gate_result in {"fail", "block"}) else (
+    blocks = gate_result in {"fail", "block"} and (gate.get("mode") == "block" or bool(gate.get("hard_block")))
+    conclusion = "failure" if blocks else (
         "neutral" if gate_result in {"warn", "unavailable"} else "success"
     )
     check_run = prov.set_check_run(
@@ -183,7 +184,10 @@ def evaluate_pr(
     min_confidence: float = 0.6,
     **kwargs: Any,
 ) -> dict[str, Any]:
-    """Evaluate a PR in warn or block mode, failing open on platform unavailability (IA-6)."""
+    """Evaluate a PR in observe, warn or block mode, failing open on platform unavailability (IA-6).
+
+    Contract breaks follow the mode; an active must-not-flow violation (hard_block) blocks in every mode (D41).
+    """
     pr_num = int(pr)
     if mode is not None and mode not in {"observe", "warn", "block"}:
         raise ValueError(f"Unsupported PR bot mode: {mode!r}")
@@ -266,7 +270,8 @@ def evaluate_pr(
         repository=repository,
     )
     gate_result = effective_gate.get("result", "pass")
-    merge_blocked = effective_mode == "block" and gate_result in {"fail", "block"}
+    # D41: an active must-not-flow violation blocks whatever the bot's mode.
+    merge_blocked = gate_result in {"fail", "block"} and (effective_mode == "block" or bool(effective_gate.get("hard_block")))
     exit_code = 1 if merge_blocked else 0
     conclusion = "failure" if merge_blocked else ("neutral" if gate_result == "warn" else "success")
     return {

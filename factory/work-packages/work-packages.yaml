@@ -3,7 +3,8 @@
 # every requirement is served, every dependency exists, every done-when line is measurable, and every fixture exists.
 # Thresholds come from factory/parameters.yaml. Paths starting "planned:" are created by the package named after them.
 # Status: approved at gate G1, 28 November 2026 (factory/gates/G1-2026-11-28.md), with amendment 1 (WP-18) and amendment 2
-# (WP-04's release comparison for G4) approved the same day. WP-00 is done.
+# (WP-04's release comparison for G4) approved the same day, and amendment 4 (gate modes and must-not-flow, WP-33 and
+# WP-34) approved on 30 November. WP-00 is done.
 
 defaults:
   limits: {build_attempts: 6, wall_clock: 1 working day, cost: recorded}
@@ -552,6 +553,7 @@ work_packages:
     - "Report posted in 5 minutes or less at p95 in the twin"
     - "Change replay: at least 80% of consumers that actually broke are listed, on visible and on holdout"
     - "Fail-open and dispute scenarios: 100% pass"
+    - "A gate result with hard_block sets the check to failure in 2 of 2 non-block modes (observe, warn); a contract break without it does not (D41)"
   fixtures: [fixtures/otel-demo-3.1.0/change-replay.json]
 
 - id: WP-34
@@ -565,11 +567,14 @@ work_packages:
   inputs: [fixtures/otel-demo-3.1.0/contracts/, fixtures/otel-demo-3.1.0/golden-graph.json]
   outputs: [planned:services/gate/]
   must_hold:
-    - Block only for tier 1 elements with confirmed or verified readers, removed, renamed or retyped without a version bump or sign-off
+    - Block a contract break only for tier 1 elements with confirmed or verified readers, removed, renamed or retyped without a version bump or sign-off
+    - An active must-not-flow violation blocks in every mode; a latent path never blocks (D41)
   done_when:
     - "C1 blocks; a field added with a new number passes; a formatting-only change passes"
     - "5 of 5 must-not-flow rules enforced; the latent card path of C7 is reported before the flag is switched on"
     - "Gate policy scenarios 100% pass, read by a person"
+    - "C1 in observe, warn and block mode gives pass, warn and fail; observe still records 1 QUALITY_ASSERTION (D41)"
+    - "An active card leak into the orders topic fails the check with exit 1 in 3 of 3 modes and reports hard_block; with the platform unreachable it passes (D41)"
   fixtures: [fixtures/otel-demo-3.1.0/contracts/orders.contract.yaml, fixtures/otel-demo-3.1.0/contracts/accounting.contract.yaml]
 
 # ------------------------------------------------------------------ wave 4: detect and resolve

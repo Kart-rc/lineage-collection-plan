@@ -346,6 +346,21 @@ def check(write=False):
         notes.append(f"release gate: {len(rg['hard_zero'])} hard zeros, {len(rg['timings']['requirements'])} timed requirements, "
                      f"template with {len(G4_SECTIONS)} required sections; G4 records: {len(records) or 'none yet'}")
     api = yaml.safe_load(open(OPENAPI))
+    # gate modes (D41): parameters and the API contract name the same modes; must-not-flow blocks in every mode
+    gate_params = (yaml.safe_load(open(F("factory", "parameters.yaml"))).get("impact") or {}).get("gate") or {}
+    if "modes" in gate_params:
+        try:
+            api_modes = api["components"]["schemas"]["ImpactReport"]["properties"]["gate"]["properties"]["mode"]["enum"]
+        except (KeyError, TypeError):
+            api_modes = None
+        if api_modes is not None and sorted(api_modes) != sorted(gate_params["modes"]):
+            errors.append(f"gate modes differ: parameters.yaml {sorted(gate_params['modes'])}, openapi.yaml {sorted(api_modes)}")
+        if gate_params.get("initial_mode") not in gate_params["modes"]:
+            errors.append("impact.gate.initial_mode is not one of impact.gate.modes")
+        if (gate_params.get("must_not_flow") or {}).get("active_violation") != "block_in_every_mode":
+            errors.append("impact.gate.must_not_flow.active_violation must be block_in_every_mode (D41)")
+        notes.append(f"gate: modes {', '.join(gate_params['modes'])}; starts in {gate_params.get('initial_mode')}; "
+                     "an active must-not-flow violation blocks in every mode")
     for p in ["/impact", "/upstream", "/diff", "/explain"]:
         if p not in api.get("paths", {}):
             errors.append(f"OpenAPI is missing {p}")

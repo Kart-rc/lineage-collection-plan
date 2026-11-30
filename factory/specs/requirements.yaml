@@ -108,9 +108,12 @@ requirements:
   retargeted_from: 'PR #482 scenario; direct and indirect fixtures'
 - id: IA-5
   capability: impact
-  text: While the gate is in block mode, the system shall fail the check only when a tier 1 contract element with confirmed downstream readers
-    is removed, renamed or retyped without a version bump or sign-off from those readers' owners.
+  text: While the gate is in block mode, the system shall fail the check for a contract break only when a tier 1 contract element with confirmed
+    downstream readers is removed, renamed or retyped without a version bump or sign-off from those readers' owners; in warn mode it shall
+    report such a break without failing, and in observe mode record it without reporting it. In every mode, the system shall fail the check
+    when an active edge violates a must-not-flow rule.
   verified_by: Gate policy scenarios
+  amended: G1 amendment 4 (D41), 30 November 2026
 - id: IA-6
   capability: impact
   text: If the lineage platform is unavailable, then the check shall pass with a "lineage check unavailable" comment and raise an alert.

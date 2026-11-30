@@ -61,3 +61,16 @@ Feature: Safe, traceable and open by construction
     When the gate evaluates must-not-flow rule 4
     Then it reports the latent path from the card CVV into checkout's span attributes, conditioned on flag://otel-demo/emitRawPii == on
     And it reports that the collector's delete of demo.payment.card_cvv (otelcol-config.yml:222) stops it before the export
+
+  @S-XC-09 @IA-5 @IA-6
+  Scenario Outline: An active must-not-flow violation blocks in every gate mode (D41)
+    Given a pull request whose evidence adds an active edge from PlaceOrder/request#credit_card.credit_card_number to kafka://otel-demo/orders
+    When the gate runs in <mode> mode
+    Then the check fails with exit code 1, the gate result reports hard_block, and the merge is blocked
+    But when the lineage platform is unreachable, the check passes with the comment "lineage check unavailable"
+
+    Examples:
+      | mode    |
+      | observe |
+      | warn    |
+      | block   |

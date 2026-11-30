@@ -32,8 +32,8 @@ Rendered from `work-packages.yaml` by `python3 code/spec_pack.py --write`. Edit 
 | [WP-30](WP-30-change-detectors-and-unit-invalidation.md) | Change detectors and unit invalidation | 3 | 3 | IN-1, IN-3, IN-10 | WP-12, WP-20, WP-21, WP-18 | 3 |
 | [WP-31](WP-31-pr-overlay-and-impact-query-api.md) | PR overlay and impact query API | 3 | 3 | IN-7, IA-4, IA-9 | WP-13, WP-14, WP-18 | 3 |
 | [WP-32](WP-32-change-classifier.md) | Change classifier | 3 | 3 | IA-2, IA-3 | WP-21, WP-20 | 2 |
-| [WP-33](WP-33-pr-bot-in-warn-mode-with-feedback.md) | PR bot in warn mode with feedback | 3 | 3 | IA-1, IA-6, IA-7, IA-8 | WP-31, WP-32 | 3 |
-| [WP-34](WP-34-contract-gate-in-block-mode.md) | Contract gate in block mode | 3 | 2 | IA-5, IA-6 | WP-31, WP-32, WP-17 | 3 |
+| [WP-33](WP-33-pr-bot-in-warn-mode-with-feedback.md) | PR bot in warn mode with feedback | 3 | 3 | IA-1, IA-6, IA-7, IA-8 | WP-31, WP-32 | 4 |
+| [WP-34](WP-34-contract-gate-in-block-mode.md) | Contract gate in block mode | 3 | 2 | IA-5, IA-6 | WP-31, WP-32, WP-17 | 5 |
 | [WP-39](WP-39-check-runner-for-the-twin-s-checks.md) | Check runner for the twin's checks | 4 | 3 | IR-1 | WP-11 | 3 |
 | [WP-40](WP-40-dq-and-contract-result-ingestion-on-elements.md) | DQ and contract result ingestion on elements | 4 | 3 | IR-1, IR-3 | WP-39, WP-34 | 1 |
 | [WP-41](WP-41-change-event-timeline-flag-changes-join-through.md) | Change-event timeline; flag changes join through flag edges | 4 | 3 | IR-2, IR-4 | WP-11, WP-12 | 2 |

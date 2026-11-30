@@ -333,3 +333,15 @@ def test_handle_dispute_accepts_minimal_dict_catalog_without_criticality():
     assert res["state"] == "disputed"
     assert res["effective_state"] == "candidate"
     assert res["owner"] == "team-custom"
+
+
+def test_d41_pr_bot_blocks_hard_block_in_warn_and_observe_but_not_contract_breaks(tmp_path):
+    base = {"pr": 0, "changes": [], "downstream": [], "as_of": "2026-11-30T00:00:00Z"}
+    for mode in ("observe", "warn"):
+        hard = {**base, "gate": {"mode": mode, "result": "fail", "hard_block": True,
+                                 "reasons": ["must_not_flow violation: card -> orders"]}}
+        res = evaluate_pr(pr=21, api_client=lambda **_kw: hard, mode=mode, out_dir=tmp_path / f"h-{mode}")
+        assert res["merge_blocked"] is True and res["exit_code"] == 1 and res["conclusion"] == "failure"
+        soft = {**base, "gate": {"mode": mode, "result": "fail", "hard_block": False, "reasons": ["orders.contract.yaml"]}}
+        res = evaluate_pr(pr=22, api_client=lambda **_kw: soft, mode=mode, out_dir=tmp_path / f"s-{mode}")
+        assert res["merge_blocked"] is False and res["exit_code"] == 0
