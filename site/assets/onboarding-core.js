@@ -290,7 +290,7 @@
       errors: 0,
       requirements: 43,
       workPackages: 40,
-      visibleScenarios: 64,
+      visibleScenarios: 66,
       goldenNodes: 56,
       onboardingValidFixtures: 2,
       onboardingInvalidFixtures: 5,
