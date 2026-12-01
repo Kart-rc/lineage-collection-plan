@@ -765,6 +765,84 @@ progress.wb-progress {
   color: var(--muted);
 }
 
+/* Expandable explainers (worked examples, checklist why/example, builder and simulator help) */
+.explain {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--sunk);
+  padding: 0 12px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.explain > summary {
+  cursor: pointer;
+  padding: 8px 0;
+  font: 600 13px var(--f-body);
+  color: var(--accent);
+  list-style-position: inside;
+}
+
+.explain[open] {
+  padding-bottom: 10px;
+}
+
+.explain[open] > summary {
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 8px;
+}
+
+.explain p + p {
+  margin-top: 8px;
+}
+
+.explain-steps {
+  margin: 6px 0 0;
+  padding-left: 1.4em;
+  display: grid;
+  gap: 6px;
+  line-height: 1.5;
+}
+
+.wave-example {
+  margin-top: 10px;
+}
+
+.checklist-explain {
+  margin: 4px 0 0 38px;
+  background: transparent;
+  border-style: dashed;
+}
+
+.checklist-explain > summary {
+  font-size: 12.5px;
+  padding: 5px 0;
+}
+
+#builder-why-fields {
+  margin-bottom: 14px;
+}
+
+.explain-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+  margin: 12px 0;
+}
+
+@media (max-width: 760px) {
+  .explain-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 520px) {
+  .checklist-explain {
+    margin-left: 0;
+  }
+}
+
 /* Self check */
 .selfcheck-qs {
   display: grid;

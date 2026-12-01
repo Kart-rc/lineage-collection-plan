@@ -239,10 +239,10 @@
           <div class="step-panel-inner">
             <div class="full"><h3>Step 5: Certify (Gate G3, Optional)</h3><p class="small muted">Available: Optional for Covered flows; required for Certified tier-1 flows.</p></div>
             <div><h4>Your team</h4><p class="small">Author cited golden graph with platform and sign at Gate G3; support change/incident corpora.</p></div>
-            <div><h4>The platform</h4><p class="small">Scores against golden graph (BL-6 &gt;= 90% P/R, 95% for <code>protobuf</code>/<code>ef-core-orm</code>) and tracks warn-period blocking precision &gt;= 95%.</p></div>
-            <div><h4>You get</h4><p class="small">Certified accuracy telemetry and blocking tier-1 ODCS PR gate.</p></div>
+            <div><h4>The platform</h4><p class="small">Scores against golden graph (BL-6 &gt;= 90% P/R, 95% for <code>protobuf</code>/<code>ef-core-orm</code>) and reports accuracy weekly; separately tracks warn-period precision for the PR gate.</p></div>
+            <div><h4>You get</h4><p class="small">Measured accuracy, and a tier-1 ODCS PR gate that may switch to block once the warn period shows &gt;= 95% precision (IA-5).</p></div>
             <div><h4>Effort</h4><p class="small">~2 hours per owner in week 1.</p></div>
-            <div class="full done-banner"><strong>Done when:</strong> G3 signed and warn-period precision meets IA-5 (&gt;= 95%) before enabling block mode.</div>
+            <div class="full done-banner"><strong>Done when:</strong> G3 signed, change and incident corpora written, and the first weekly report shows &gt;= 90% precision and recall. Switching the gate to block is a separate step: it needs &gt;= 95% warn-period precision (IA-5).</div>
           </div>
         </div>
         <div role="tabpanel" id="step-panel-6" aria-labelledby="step-tab-6" hidden="until-found">
@@ -306,6 +306,14 @@
         <div class="builder-grid">
           <form class="card" id="yaml-builder-form" novalidate>
             <h3>Repository Configuration</h3>
+            <details class="explain" id="builder-why-fields">
+              <summary>Why these fields?</summary>
+              <p class="small"><strong>One file per repository.</strong> <code>.lineage.yaml</code> describes only what is inside this repo. The platform joins repos into flows (by service name, topic and table), and the catalog, not this file, holds the owners and tiers used for alerts and the gate.</p>
+              <p class="small"><strong><code>services[]</code>: one entry per running process.</strong> A repo can hold several deployable services (the demo monorepo has 14), each with its own language and extractor. <code>name</code> must equal the OTel <code>service.name</code> that process emits, or code evidence and runtime evidence never meet. A service may override the repo <code>owner</code>. Only files under its <code>path</code> are read, so a shared library outside it is not scanned.</p>
+              <p class="small"><strong><code>schemas[]</code>: the message formats services exchange.</strong> Listing <code>pb/demo.proto</code> turns each field into a node keyed by field number (so a rename is not a removal), lets a PR be compared with the main branch field by field, and adds the file to each service's input fingerprint. An unlisted <code>.proto</code> gets none of this. <code>artifact</code> points to a committed descriptor set. Only <code>protobuf</code> is registered today; <code>avro</code> is reserved.</p>
+              <p class="small"><strong>Schemas kept in an external registry</strong> (Glue, Confluent): there is a registry watcher with a test stand-in only, and no Glue or Confluent adapter yet. Until then, commit the schema or its descriptor set to the repo and list it here. Pointing to a pinned registry version instead would need a G1 amendment.</p>
+              <p class="small"><strong><code>projects[]</code>:</strong> SQL and pipeline projects (dbt, PyFlink, Feast, MLflow) that are not services but still move data.</p>
+            </details>
             <div class="field-grid">
               <div class="field">
                 <label for="cfg-repository">repository</label>
@@ -476,6 +484,26 @@
             <text x="844" y="52" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">5. PR Bot &amp; Dispute</text>
             <text x="844" y="70" text-anchor="middle" font-size="11" fill="currentColor">"this is wrong" -&gt; 0.50</text>
           </svg>
+
+          <div class="explain-pair">
+            <details class="explain" id="sim-how-to-read">
+              <summary>How to read this</summary>
+              <ol class="explain-steps small">
+                <li>The diagram runs left to right: the repo's <code>.lineage.yaml</code> is checked (never fails a build), <code>lineage-ci scan</code> reads the commit in a sandbox, a PR's results go to its own overlay (merged results go to the main graph), the gate compares the change with the ODCS contract, and the PR bot posts the comment and takes "this is wrong" feedback.</li>
+                <li>The controls set the situation: PR or merge, platform up or down, gate mode (observe records, warn reports, block fails), which change was made, and whether the contract version was bumped or readers signed off.</li>
+                <li>The four panels show what each step produced: what was scanned and where it was stored, the gate verdict with its reasons, the PR comment, and any alerts or dispute.</li>
+                <li>A PR is blocked only when the gate is in block mode and a tier 1 field with confirmed readers breaks without a version bump or sign-off, or, in every mode, when an active must-not-flow rule is broken. Candidate-only readers and an unreachable platform never block.</li>
+              </ol>
+            </details>
+            <details class="explain" id="sim-quick-try">
+              <summary>Quick try (3 steps)</summary>
+              <ol class="explain-steps small">
+                <li>Keep the defaults (proposed, healthy, block, C1 confirmed). The gate panel shows <code>"mergeBlocked": true</code> and exit code 1: <code>zip_code</code> was retyped and 4 confirmed readers depend on it.</li>
+                <li>Tick <code>version_bumped</code>. The result becomes <code>pass</code>: a new contract version warns readers that the change is coming. Untick it again.</li>
+                <li>Set the gate mode to observe and the scenario to must-not-flow. Still blocked, with <code>"hard_block": true</code>: card CVV reaching the orders topic is never allowed, whatever the mode.</li>
+              </ol>
+            </details>
+          </div>
 
           <div class="sim-controls">
             <div class="field">

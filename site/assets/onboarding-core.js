@@ -325,6 +325,17 @@
         "Validates .lineage.yaml fail-open (exit 0 with exact field diagnostics), runs immutable git-blob RepoView extraction inside a Linux seccomp BPF + fork sandbox, stages/publishes UNIT_SNAPSHOT_COMPLETE manifests, and wraps CLI args via composite GitHub Action.",
       verifiedNote:
         "spec_pack.py --check reports 2 valid + 5 invalid onboarding fixtures checked; test_wrapper_runs_same_cli_and_normalized_manifest passes on macOS; full seccomp scan suite runs in Linux/Docker.",
+      example: {
+        intro: "A repo called payments-api with one Go service (src/checkout) and one schema (proto/orders.proto). The outputs below come from a real run.",
+        steps: [
+          "Validate: a .lineage.yaml without an owner prints \"owner: add this required field\" and still exits 0, so lineage config can never fail a build.",
+          "Read the commit, not the checkout: files come straight from git for the exact commit SHA. An uncommitted edit to orders.proto was ignored; its hash stayed the same.",
+          "Sandbox: each extractor runs in a forked child behind a Linux seccomp filter. Opening a socket or starting a process gave PermissionError, and a hang was killed at its deadline.",
+          "Complete snapshots: for each unit (src/checkout, proto/orders.proto) the runner stores the edges, then publishes UNIT_SNAPSHOT_COMPLETE. Only then may the graph remove edges that disappeared, so a crashed run never deletes lineage.",
+          "PR isolation: a PR scan is routed as stage proposed, pr 7, and never touches the main graph. In a PR that changed only main.go, src/checkout was re-read and orders.proto was marked unchanged.",
+          "GitHub Action: action.sh runs the same lineage-ci scan command and always exits 0. Run directly and through the Action, scan-content.json was byte-identical.",
+        ],
+      },
     },
     {
       id: "w2",
@@ -341,6 +352,16 @@
         "Registers 10 extractor & conformance pairs (plus avro reserved in schema enum for Slice 2 and --stub for fixtures). Adds Postgres/Snowflake/Databricks zero-literal access-history collectors (XC-1) and lossless OpenLineage ColumnLineageDatasetFacet round-trip (XC-4).",
       verifiedNote:
         "Wave 2 extractor & collector tests pass on macOS (4 Linux seccomp tests skipped on macOS); js-service-fields explicitly remains unregistered.",
+      example: {
+        intro: "The reference order flow: checkout publishes the order to the Kafka topic orders, and accounting writes it to Postgres.",
+        steps: [
+          "protobuf turns demo.proto into field nodes keyed by field number, so a rename (same number, new name) is told apart from a removal.",
+          "go-assembly reads checkout's Go code: the shopper's address.zip_code is copied into the orders topic as shipping_address.zip_code.",
+          "ef-core-orm reads accounting's C# Entity Framework mapping: the order lands in accounting.order, orderitem and shipping.",
+          "At runtime, column-level collection keeps names only: accounting's 17 written columns were confirmed in the twin, with 0 values stored (XC-1).",
+          "Gaps are stated, not hidden: the Ruby email service gets model-assisted candidate edges at 0.50 that never confirm on their own, and JavaScript or TypeScript services get opaque UNPARSED_LANGUAGE edges plus runtime spans.",
+        ],
+      },
     },
     {
       id: "w3",
@@ -358,6 +379,16 @@
         "Isolates proposed PR scans into overlays/<repo>/<pr>/<commit>/ without touching candidate-merged.json, caches unchanged units, diffs proto descriptors/SQL ASTs (C1–C13), posts fail-open PR comments with \"this is wrong\" dispute handling, and enforces tier-1 ODCS v3.0.2 + 5 must-not-flow rules.",
       verifiedNote:
         "Wave 3 tests pass on macOS; note lineage-ci impact stays Wave 1 stub while Wave 3 PR bot runs via python -m lineage.services.pr_bot.",
+      example: {
+        intro: "Change C1: a PR edits pb/demo.proto so that Address.zip_code goes from int32 to string.",
+        steps: [
+          "Invalidation (WP-30): the demo.proto unit and every unit that lists it as an input are re-read; the rest are reused. Today the service extractors list every schema as an input, so in a monorepo one .proto edit re-reads every service.",
+          "Overlay and /impact (WP-31): the PR's lineage sits under overlays/<repo>/<pr>/<commit>/. /impact lists 4 readers: the accounting.shipping.zip_code column, shipping, frontend and load-generator, each with owner, tier and confidence.",
+          "Classifier (WP-32): int32 to string is retyped and breaking. A package rename (C2) is potentially breaking; whitespace-only SQL (C8) is non-breaking because its expression hash is unchanged.",
+          "Gate (WP-34): a tier 1 field with confirmed readers and no version bump or sign-off. Observe records it, warn reports it, block fails the check. An active must-not-flow violation blocks in every mode.",
+          "PR bot (WP-33): the comment separates value impact from row-set impact. \"This is wrong\" drops that edge to candidate (0.50) and routes it to the owner of what it writes to. Comments go to a GitHub stand-in in tests, not github.com yet.",
+        ],
+      },
     },
     {
       id: "w5",
@@ -374,6 +405,16 @@
         "Provisions scoped CloudWatch-to-Firehose IAM role, OIDC/IRSA openlineage_producer role (WriteData only on lineage.evidence, lineage.ol.raw, lineage.unit-snapshots; explicit Deny on neptune-db/rds-db/s3/secretsmanager/bedrock/ReadData), and PII-redacting async droppable OTel collector config.",
       verifiedNote:
         "python3 infra/policy_check.py infra/ reports 0 findings; Wave 5 infra/ops tests pass on macOS (terraform CLI validation skipped when terraform binary absent).",
+      example: {
+        intro: "The demo app's dev producer, infra/envs/producer/otel-demo.tfvars (its account IDs are placeholders).",
+        steps: [
+          "Gateway logs: subscription filters on /aws/eks/otel-demo-dev/frontend-proxy and /aws/apigateway/otel-demo-dev send access logs to the platform's Firehose stream. The role may write only to that one stream.",
+          "Producer role: assumed through the cluster's OIDC by one service account, system:serviceaccount:otel-demo:openlineage-producer, with no static keys. It may write only lineage.evidence, lineage.ol.raw and lineage.unit-snapshots, and is denied Kafka reads, lineage.changes, Neptune, RDS, OpenSearch, the evidence lake, Secrets Manager and Bedrock.",
+          "Collector: deletes card numbers, CVV, email, SQL parameter values, request bodies, query strings, auth headers and cookies before export, and keeps service names, span structure and SQL text.",
+          "Never slows the app: export is asynchronous with a 2-second timeout and gives up after 10 seconds, so data is dropped if the platform is down (XC-3).",
+          "Checks: policy_check.py reports 0 findings. Not yet proven: nothing has been applied to a real AWS account, and terraform validate has not been run.",
+        ],
+      },
     },
   ]);
 
@@ -444,9 +485,9 @@
       who: "Owners & platform",
       certOnly: true,
       you: "Author cited golden graph with platform and sign at Gate G3; support change/incident corpora.",
-      platform: "Scores against golden graph (BL-6 >= 90% P/R, 95% for protobuf/ef-core-orm) and tracks warn-period blocking precision >= 95%.",
-      get: "Certified accuracy telemetry and blocking tier-1 ODCS PR gate.",
-      done: "G3 signed and warn-period precision meets IA-5 (>= 95%) before enabling block mode.",
+      platform: "Scores against golden graph (BL-6 >= 90% P/R, 95% for protobuf/ef-core-orm) and reports accuracy weekly; separately tracks warn-period precision for the PR gate.",
+      get: "Measured accuracy, and a tier-1 ODCS PR gate that may switch to block once the warn period shows >= 95% precision (IA-5).",
+      done: "G3 signed, change and incident corpora written, and the first weekly report shows >= 90% precision and recall. Switching the gate to block is a separate step: it needs >= 95% warn-period precision (IA-5).",
       effort: "~2 hours per owner in week 1.",
       avail: "Optional for Covered flows; required for Certified tier-1 flows.",
     },
@@ -465,16 +506,66 @@
   ]);
 
   const CHECKLIST_ITEMS = Object.freeze([
-    { id: "chk-01", text: "Flow named with repositories, services, data stores, owners, and criticality tier" },
-    { id: "chk-02", text: "Step 0 self-check completed and coverage / stated-gap list reviewed" },
-    { id: "chk-03", text: "Quick map from stage OTel capture reviewed against expected services and topics" },
-    { id: "chk-04", text: ".lineage.yaml validated (exit 0) and lineage-ci step merged on default branch" },
-    { id: "chk-05", text: "Service names emitted in OTel service.name exactly match .lineage.yaml services[].name" },
-    { id: "chk-06", text: "Warehouse query history access granted or DB client span statements enabled (XC-1 zero literals)" },
-    { id: "chk-07", text: "Every service and dataset has an owner (^team-[a-z0-9-]+$) and tier in catalog.yaml" },
-    { id: "chk-08", text: "Every tier 1 dataset has an ODCS contract and pre-incident check in checks.yaml" },
-    { id: "chk-09", text: "First owner reconciliation queue cleared (tier 1 edges confirmed or verified)" },
-    { id: "chk-10", text: "Certified flows only: G3 golden graph signed and >= 95% warn-period precision verified" },
+    {
+      id: "chk-01",
+      text: "Flow named with repositories, services, data stores, owners, and criticality tier",
+      why: "Without a scope list nobody can tell \"done\" from \"half done\", and a missing repository looks like a gap in the graph, not a missing onboarding.",
+      example: "Order flow: the opentelemetry-demo repo and the dbt repo, the orders topic and the accounting tables, owned by team-payments and team-finance-data, tier 1 because money moves.",
+    },
+    {
+      id: "chk-02",
+      text: "Step 0 self-check completed and coverage / stated-gap list reviewed",
+      why: "Agree up front what will and won't be covered, so an incident doesn't reveal it.",
+      example: "Go and C# services get field-level lineage from code; the Ruby email service is a stated gap, seen at runtime only.",
+    },
+    {
+      id: "chk-03",
+      text: "Quick map from stage OTel capture reviewed against expected services and topics",
+      why: "A cheap reality check that needs no code change in your repositories.",
+      example: "In the demo the quick map found every expected link, plus one nobody had listed: frontend calls currency.",
+    },
+    {
+      id: "chk-04",
+      text: ".lineage.yaml validated (exit 0) and lineage-ci step merged on default branch",
+      why: "This makes a repository \"onboarded\": every PR and merge is scanned from then on. The step always exits 0, so read the printed message, not the exit code.",
+      example: "A file without an owner prints \"owner: add this required field\" and the build still passes.",
+    },
+    {
+      id: "chk-05",
+      text: "Service names emitted in OTel service.name exactly match .lineage.yaml services[].name",
+      why: "The name is the join key between code evidence and runtime evidence.",
+      example: "If the file says checkout and the traces say checkout-service, you get two nodes and neither confirms the other.",
+    },
+    {
+      id: "chk-06",
+      text: "Warehouse query history access granted or DB client span statements enabled (XC-1 zero literals)",
+      why: "That is how the platform learns which columns are read and written, while storing metadata only.",
+      example: "Send VALUES ($1, $2), never real values like '94105'. In the demo, all 17 accounting columns were confirmed this way.",
+    },
+    {
+      id: "chk-07",
+      text: "Every service and dataset has an owner (^team-[a-z0-9-]+$) and tier in catalog.yaml",
+      why: "The owner gets the questions and alerts. The tier decides how strict the gate is: only tier 1 breaks can ever block a PR.",
+      example: "checkout: tier 1, owner team-payments.",
+    },
+    {
+      id: "chk-08",
+      text: "Every tier 1 dataset has an ODCS contract and pre-incident check in checks.yaml",
+      why: "The contract says what readers rely on; the check says how you notice trouble. Set thresholds before any incident and never tune them afterwards.",
+      example: "Contract: shipping_tracking_id is a required string. Check: alert if orders per minute fall below half of normal.",
+    },
+    {
+      id: "chk-09",
+      text: "First owner reconciliation queue cleared (tier 1 edges confirmed or verified)",
+      why: "Until tier 1 edges are confirmed, impact reports and root-cause analysis rest on guesses.",
+      example: "\"Code says checkout writes shipping_cost.units to orders, but runtime hasn't seen it yet. Is that right?\"",
+    },
+    {
+      id: "chk-10",
+      text: "Certified flows only: golden graph signed at G3, change and incident corpora written, and first weekly report at >= 90% precision and recall",
+      why: "It measures accuracy instead of assuming it, for flows that move money, personal data or regulatory reports. Separately, the tier 1 PR gate may switch from warn to block only once the warn period shows >= 95% precision (IA-5).",
+      example: "The order flow's signed golden graph has 23 service links and 36 field links, each cited to a line of code.",
+    },
   ]);
 
   const PRESETS = Object.freeze({
