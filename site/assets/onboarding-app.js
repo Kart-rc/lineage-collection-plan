@@ -246,6 +246,17 @@
             el("strong", { textContent: "Verified: " }),
             item.verifiedNote,
           ]),
+          item.example
+            ? el("details", { className: "explain wave-example" }, [
+                el("summary", { textContent: "Worked example" }),
+                el("p", { className: "small", textContent: item.example.intro }),
+                el(
+                  "ol",
+                  { className: "explain-steps small" },
+                  item.example.steps.map((stepText) => el("li", { textContent: stepText }))
+                ),
+              ])
+            : null,
         ])
       );
       grid.replaceChildren(...cards);
@@ -281,7 +292,7 @@
       levelNote.textContent =
         level === "covered"
           ? "Covered (Steps 0–4 + Steady State): scored lineage, PR impact reports in warn mode, and ranked incident RCA."
-          : "Certified (Steps 0–6): adds G3-signed golden graph (>= 90% P/R) and blocking tier-1 ODCS PR gate once warn precision >= 95% (IA-5).";
+          : "Certified (Steps 0–6): adds a G3-signed golden graph, change and incident corpora, and a weekly accuracy report at >= 90% precision and recall. Switching the tier-1 ODCS PR gate to block is separate: it needs >= 95% warn-period precision (IA-5).";
       tabs.forEach((tab, idx) => {
         const step = Core.ONBOARDING_STEPS[idx];
         if (step && step.certOnly) {
@@ -365,6 +376,7 @@
     if (!listEl || !progressEl || !statusEl || !resetBtn) return;
 
     const STORAGE_KEY = "lineage_onboarding_checklist_v1";
+    const openExplainers = new Set();
     let checkedIds = [];
     const saved = safeStorageGet(STORAGE_KEY);
     if (saved) {
@@ -400,11 +412,29 @@
           safeStorageSet(STORAGE_KEY, JSON.stringify(checkedIds));
           render();
         });
+        let explainer = null;
+        if (item.why || item.example) {
+          explainer = el("details", { className: "explain checklist-explain", open: openExplainers.has(item.id) }, [
+            el("summary", { textContent: "Why and example" }),
+            item.why
+              ? el("p", { className: "small" }, [el("strong", { textContent: "Why: " }), item.why])
+              : null,
+            item.example
+              ? el("p", { className: "small" }, [el("strong", { textContent: "Example: " }), item.example])
+              : null,
+          ]);
+          // Keep an expanded explainer open when ticking a box re-renders the list.
+          explainer.addEventListener("toggle", () => {
+            if (explainer.open) openExplainers.add(item.id);
+            else openExplainers.delete(item.id);
+          });
+        }
         return el("li", null, [
           el("label", { htmlFor: item.id, className: isChecked ? "checked" : "" }, [
             checkbox,
             el("span", { textContent: item.text }),
           ]),
+          explainer,
         ]);
       });
       listEl.replaceChildren(...items);

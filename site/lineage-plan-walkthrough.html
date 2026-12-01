@@ -202,6 +202,46 @@ tbody th { font-weight: 600; }
 .states .pill { font-size: 12.5px; padding: 4px 11px; opacity: 0.4; }
 .states .pill.now { opacity: 1; box-shadow: 0 0 0 3px var(--accent-soft); }
 footer { padding-top: 16px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); display: grid; gap: 6px; }
+/* step-by-step guide under the map */
+.guide { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 16px 28px; align-items: start; }
+@media (max-width: 860px) { .guide { grid-template-columns: 1fr; } }
+.guide > * { min-width: 0; display: grid; gap: 8px; align-content: start; }
+.steps { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+.steps button { all: unset; box-sizing: border-box; width: 100%; display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 2px 10px; padding: 8px 6px; border-bottom: 1px solid var(--line); cursor: pointer; font-size: 13.5px; line-height: 1.45; }
+.steps button > span { min-width: 0; }
+.steps button:hover { background: var(--sunk); }
+.steps button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.steps button[aria-current="step"] { background: var(--sunk); box-shadow: inset 3px 0 0 var(--pc); }
+.steps .n { width: 22px; height: 22px; border-radius: 11px; background: var(--pc); color: var(--surface); font: 600 12px/22px var(--f-mono); text-align: center; margin-top: 1px; }
+.howto { margin: 0; padding-left: 18px; display: grid; gap: 7px; font-size: 13.5px; line-height: 1.5; }
+.howto > li { min-width: 0; }
+
+/* the same phases on a real flow */
+.flow { display: flex; flex-wrap: wrap; gap: 8px 6px; align-items: center; }
+.flow .fchip { min-width: 0; }
+.flow .fchip b { overflow-wrap: anywhere; }
+.flow .arr { color: var(--muted); font: 500 15px var(--f-mono); }
+.rf { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr)); gap: 12px; }
+.rf > li { min-width: 0; background: var(--surface); border: 1px solid var(--line); border-top: 4px solid var(--pc); border-radius: 10px; padding: 12px 14px; display: grid; gap: 8px; align-content: start; font-size: 13.5px; line-height: 1.5; }
+.rf > li > * { min-width: 0; }
+.rf > li[aria-current="step"] { outline: 2px solid var(--pc); outline-offset: -1px; }
+.rf .wk { font: 500 11.5px var(--f-mono); color: var(--pc); text-transform: uppercase; letter-spacing: 0.06em; display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; }
+.rf .now { display: none; color: var(--surface); background: var(--pc); border-radius: 999px; padding: 1px 8px; letter-spacing: 0.03em; }
+.rf > li[aria-current="step"] .now { display: inline-block; }
+.rf ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
+.rf .ex { border-left: 3px solid var(--pc); padding-left: 10px; }
+
+/* phase 2 in depth */
+.deep { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+@media (max-width: 860px) { .deep { grid-template-columns: 1fr; } }
+.deep > div { min-width: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; display: grid; gap: 8px; align-content: start; font-size: 13.5px; line-height: 1.5; }
+.deep > div > * { min-width: 0; }
+.deep ul, .deep ol { margin: 0; padding-left: 18px; display: grid; gap: 5px; }
+.yes { color: var(--accent); font-weight: 600; } .no { color: var(--warn); font-weight: 600; }
+.gapbox { background: var(--warn-soft); border: 1px solid var(--line); border-left: 4px solid var(--warn); border-radius: 10px; padding: 14px 16px; display: grid; gap: 8px; font-size: 13.5px; line-height: 1.5; }
+.gapbox > * { min-width: 0; }
+.gapbox ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
+
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 
@@ -242,6 +282,32 @@ footer { padding-top: 16px; border-top: 1px solid var(--line); font-size: 13px; 
     <aside class="panel" id="panel" aria-live="polite"></aside>
   </div>
 
+  <div class="strip guide" aria-label="Step by step">
+    <div>
+      <h3>Step by step: what each phase adds to the map</h3>
+      <ol class="steps" id="steps">
+        <li><button type="button" data-step="0" style="--pc: var(--p0)"><span class="n">0</span><span><b>Baseline.</b> Nothing is collected yet. Owners spend about an hour each drawing the true slice by hand: the faint dotted lines, about 55 edges. Today PR #482 is found the next day.</span></button></li>
+        <li><button type="button" data-step="1" style="--pc: var(--p1)"><span class="n">1</span><span><b>Gateway logs.</b> Calls become solid service edges with no code change, for example payments-svc → fraud-svc at about 413,000 calls an hour. The topics, tables and fields stay faint.</span></button></li>
+        <li><button type="button" data-step="2" style="--pc: var(--p2)"><span class="n">2</span><span><b>Catalog.</b> The two topics, the Flink job, the table, the dbt model, the feature, the model and the dashboard appear, each with an owner and a tier. Kafka permissions add thin dotted edges. Alerts now reach named teams.</span></button></li>
+        <li><button type="button" data-step="3" style="--pc: var(--p3)"><span class="n">3</span><span><b>Static code.</b> CI scanners add the data edges, down to the field, at 0.60. They turn dashed: probable. PR #482 now gets a warning before it merges.</span></button></li>
+        <li><button type="button" data-step="4" style="--pc: var(--p4)"><span class="n">4</span><span><b>Runtime.</b> What actually ran confirms the edges: payments-svc → auth.events.v1 goes from 0.68 to 0.97 and turns solid. Access history adds the dashboard, and an undeclared notebook goes to the owner queue.</span></button></li>
+        <li><button type="button" data-step="5" style="--pc: var(--p5)"><span class="n">5</span><span><b>Contracts and RCA.</b> Owners verify the contract edges (the ticks). PR #482 is blocked; if it ships as a hotfix, a check fires with the cause and the fix order.</span></button></li>
+        <li><button type="button" data-step="6" style="--pc: var(--p5)"><span class="n">6</span><span><b>Widen.</b> The same map for the next tier 1 slice, in about half the time of the first.</span></button></li>
+      </ol>
+    </div>
+    <div>
+      <h3>How to read the map</h3>
+      <ul class="howto">
+        <li><b>Pick a phase</b> in the timeline or press Play. The map, the panel, both strips below and the real-flow section all redraw for it. The panel says what that phase reads, answers, misses and must pass.</li>
+        <li><b>Line style is confidence.</b> Faint dots: in the owners' answer key, not found yet. Dotted: candidate, below 0.6. Dashed: probable. Solid: confirmed, 0.9 or more with runtime evidence. A tick: an owner verified it.</li>
+        <li><b>Evidence adds up.</b> Independent sources combine as 1 − (1 − a)(1 − b), so mesh logs at 0.90 plus a catalog declaration at 0.50 give 0.95. The next section lets you try it.</li>
+        <li><b>Colour edges by</b> “Phase that found them” to see which phase first produced evidence for each edge. Pick a collector instead to see every edge that one source can ever see, and what it is blind to.</li>
+        <li><b>Click a node</b> to light up what is downstream of it at this phase. <b>Click an edge</b> to list each piece of evidence, its weight and the phase that adds it.</li>
+        <li><b>The two strips below</b> follow one field, <code>merchant_category_code</code>, hop by hop, and show when PR #482's rename is caught at this phase.</li>
+      </ul>
+    </div>
+  </div>
+
   <div class="strip">
     <h3>One field through the slice</h3>
     <p class="small muted" id="fieldnote"></p>
@@ -253,6 +319,136 @@ footer { padding-top: 16px; border-top: 1px solid var(--line); font-size: 13px; 
     <p class="small" id="prtext"></p>
     <div class="when" id="when"></div>
     <p class="note">The schema registry's BACKWARD check passes this change at every phase, because removing a field and adding one with a default are both allowed. Only the map knows who still reads the old name.</p>
+  </div>
+</section>
+
+<section class="sec" aria-label="The same phases on a real flow">
+  <h2>The same phases on a real flow</h2>
+  <p class="key">The card slice above is illustrative. This is the reference flow the plan was tested on: the order flow of the OpenTelemetry Demo 3.1.0 shop. A shopper checks out, checkout calls payment, shipping and currency, publishes the order to the Kafka topic <code>orders</code>, and accounting writes it to Postgres, where dbt builds finance tables.</p>
+  <div class="flow" aria-label="The order flow">
+    <span class="fchip"><small>web</small><b>frontend</b></span><span class="arr" aria-hidden="true">→</span>
+    <span class="fchip"><small>service</small><b>checkout</b></span><span class="arr" aria-hidden="true">→</span>
+    <span class="fchip"><small>Kafka topic</small><b>orders</b></span><span class="arr" aria-hidden="true">→</span>
+    <span class="fchip"><small>service</small><b>accounting</b></span><span class="arr" aria-hidden="true">→</span>
+    <span class="fchip"><small>Postgres</small><b>accounting.*</b></span><span class="arr" aria-hidden="true">→</span>
+    <span class="fchip"><small>dbt</small><b>fct_order_value</b></span>
+  </div>
+  <p class="small muted">Before it publishes the order, checkout calls payment, shipping and currency. The highlighted card follows the phase picked on the map above: now <b id="rfnow">phase 3, Static code</b>.</p>
+  <ol class="rf" id="rf">
+    <li data-rf="0" style="--pc: var(--p0)">
+      <span class="wk">Phase 0 · Baseline <span class="now">on the map now</span></span>
+      <h3>What should be there</h3>
+      <p>Nothing is collected. Owners write down the true flow by hand, citing a line of code for each link: 23 service links, 36 field links, and 20 links where a service reads a feature flag.</p>
+      <p class="ex">The shopper's <code>address.zip_code</code> goes into <code>orders</code> as <code>shipping_address.zip_code</code>, cited to <code>src/checkout/main.go</code> line 387, <code>ShippingAddress: req.Address</code>. Every later phase is scored against this answer key.</p>
+    </li>
+    <li data-rf="1" style="--pc: var(--p1)">
+      <span class="wk">Phase 1 · Calls <span class="now">on the map now</span></span>
+      <h3>Who talks to whom</h3>
+      <p>Which service calls which, how often, and how often it fails. Nothing about topics, tables or fields yet.</p>
+      <p class="ex">Frontend calls checkout <code>PlaceOrder</code>; checkout calls payment <code>Charge</code>, shipping and currency. The gateway saw only the front door, because checkout calls the others directly, so these links came from OpenTelemetry traces instead (decision D7).</p>
+    </li>
+    <li data-rf="2" style="--pc: var(--p2)">
+      <span class="wk">Phase 2 · Catalog <span class="now">on the map now</span></span>
+      <h3>Who owns it</h3>
+      <ul>
+        <li>Checkout belongs to team-payments, tier 1; the <code>orders</code> topic is tier 1.</li>
+        <li>The accounting tables belong to team-finance-data.</li>
+        <li>The 18 feature flags and their owners.</li>
+        <li>The name table: which container or service account is which service. An IP is never treated as a name.</li>
+      </ul>
+      <p class="ex">Collected from systems of record, not from code. Now an alert reaches a named team.</p>
+    </li>
+    <li data-rf="3" style="--pc: var(--p3)">
+      <span class="wk">Phase 3 · Code <span class="now">on the map now</span></span>
+      <h3>What the code says</h3>
+      <ul>
+        <li><code>demo.proto</code> becomes field nodes.</li>
+        <li>Go checkout copies <code>address.zip_code</code> into <code>shipping_address.zip_code</code>.</li>
+        <li>C# accounting writes it to <code>accounting.shipping.zip_code</code>.</li>
+        <li>The dbt SQL shows which columns feed <code>fct_order_value</code>.</li>
+        <li>Links that exist only while a flag is on: with <code>emitRawPii</code> on, card details go into span attributes.</li>
+      </ul>
+      <p class="ex">Scanned by <code>lineage-ci</code> on every pull request. A PR that changes <code>zip_code</code> from int32 to string (case C1) gets a comment listing its 4 readers before merge.</p>
+    </li>
+    <li data-rf="4" style="--pc: var(--p4)">
+      <span class="wk">Phase 4 · Runtime <span class="now">on the map now</span></span>
+      <h3>What actually ran</h3>
+      <ul>
+        <li>Spans show checkout really writes to <code>orders</code> and accounting really reads it, matched on the topic name.</li>
+        <li>Database spans show accounting's <code>INSERT</code> into 3 tables, all 17 columns confirmed.</li>
+        <li>Flag changes land on the same timeline.</li>
+      </ul>
+      <p class="ex">From the run: all 18 observed connections matched the answer key, and masked card numbers appeared in telemetry 13 seconds after <code>emitRawPii</code> was switched on.</p>
+    </li>
+    <li data-rf="5" style="--pc: var(--p5)">
+      <span class="wk">Phase 5 · Contracts and RCA <span class="now">on the map now</span></span>
+      <h3>When it breaks, and why</h3>
+      <ul>
+        <li>The <code>orders</code> contract: what readers rely on.</li>
+        <li>7 checks, such as “checkout errors above 5%” and “orders per minute below half of normal”, with results every minute.</li>
+      </ul>
+      <p class="ex">From the run: payments were made to fail half the time (case I1). The checkout-errors check failed within 2 minutes, the walk upstream reached payment, and the flag change that caused it was ranked first.</p>
+    </li>
+    <li data-rf="6" style="--pc: var(--p5)">
+      <span class="wk">Phase 6 · Widen <span class="now">on the map now</span></span>
+      <h3>Your next flow</h3>
+      <p>The same collectors, pointed at your own next flow.</p>
+      <p class="ex">The order flow's catalog, contracts and checks become the template.</p>
+    </li>
+  </ol>
+  <p class="note">In one line: phase 0 says what should be there, 1 who talks, 2 who owns it, 3 what the code says, 4 what actually ran, 5 when it breaks and why. Counts and timings are from the reference run in <code>docs/07-reference-slice-otel-demo.md</code> and <code>docs/09-component-build-sheet.md</code>; decision D7 is in <code>docs/08-build-decisions.md</code>.</p>
+</section>
+
+<section class="sec" aria-label="Phase 2 in depth">
+  <span class="eyebrow" style="color: var(--p2)">Phase 2 · weeks 4 to 7</span>
+  <h2>Phase 2 in depth: the catalog overlay</h2>
+  <p class="key" style="border-left-color: var(--p2)">Phase 2 collects declared facts, not measurements: who owns each node, how critical it is, which names mean the same thing, and which data assets exist. It adds no traffic and no field detail. Its job is to make every alert land on a named team.</p>
+  <div class="deep">
+    <div>
+      <h3>What it captures on the card slice</h3>
+      <ul>
+        <li><b>New nodes:</b> the two topics, the Flink job, the table, the dbt model, the feature, the model and the dashboard, read from the schema registry, the warehouse information schema, the feature and model registries and the BI tool's API.</li>
+        <li><b>Owner, system and tier:</b> payments-svc belongs to team-payments, in card-authorization, tier 1.</li>
+        <li><b>Identities:</b> <code>spiffe://prod.example/ns/payments/sa/payments-svc</code> is payments-svc. Names come from deploy manifests and IAM, never from an IP.</li>
+        <li><b>Declared edges, 0.50:</b> <code>consumesApis: [fraud-scoring-api]</code> lifts payments-svc → fraud-svc from 0.90 to 0.95; the model registry's deployment record links fraud-score-v12 to fraud-svc.</li>
+        <li><b>Permission edges, 0.20, dotted:</b> Kafka ACLs say who may read or write each topic. Possible, not proven.</li>
+      </ul>
+    </div>
+    <div>
+      <h3>Where it lives in the plan</h3>
+      <ol>
+        <li>Build the identity table from deploy manifests and IAM.</li>
+        <li>Import owner, tier, system, on-call and repo from the service catalog (Backstage) or a CMDB.</li>
+        <li>Import data assets: registry subjects, the Glue or warehouse information schema, the feature and model registries, the BI API.</li>
+      </ol>
+      <p>These are the three Phase 2 steps in <code>docs/01-implementation-plan.md</code>; <code>docs/03-collection-and-build-guide.md</code> describes the registry crawlers. In the spec: WP-17 (owner and tier overlay from <code>catalog.yaml</code>, <code>OWNS</code> at 0.50), WP-15 (identity resolver, never aliases an IP) and WP-16 (owner queues), all wave 1, plus WP-21 (schema registry), WP-25 (features and model) and WP-28 (BI).</p>
+    </div>
+    <div>
+      <h3>Why it is not in <code>.lineage.yaml</code></h3>
+      <p><code>.lineage.yaml</code> describes the code a repository contains: its services, schemas and build. Owners, tiers, identities and data assets already live in systems of record: the catalog, IAM and the registries. The platform reads those once, centrally. Copying them into every repository would duplicate them and let the copies drift.</p>
+      <p>The <code>owner</code> field in <code>.lineage.yaml</code> only routes scan problems to a team. It does not set ownership on the graph.</p>
+    </div>
+    <div>
+      <h3>What code can collect, and what needs a person</h3>
+      <p>Checked against the reference flow's code:</p>
+      <ul>
+        <li><span class="yes">Tier: mostly.</span> <code>service.criticality</code> in <code>OTEL_RESOURCE_ATTRIBUTES</code> maps critical to 1, high to 2, medium or low to 3. It still needs judgment: accounting is labelled low, but in card payments it would be tier 1.</li>
+        <li><span class="no">Service owner: no.</span> CODEOWNERS assigns everything to one team, so the reference catalog's owners are illustrative.</li>
+        <li><span class="yes">Table owner: inferred.</span> From the writer: accounting's C# code writes <code>accounting.order</code>, <code>orderitem</code> and <code>shipping</code>.</li>
+        <li><span class="yes">Flags: yes.</span> The list comes from the flag config; readers from flag-evaluation calls (20 links). Owner is the first reader's owner, tier the most critical reader's tier.</li>
+        <li><span class="yes">Identity table: yes.</span> From manifests and IAM: service account, container, mesh identity, <code>OTEL_SERVICE_NAME</code>. Never an IP.</li>
+      </ul>
+      <p>So the design is a draft catalog generated from code, confirmed through the owner queue, with the catalog kept as the source of truth. An owner taken from code counts as a declaration at 0.50 until a person confirms it.</p>
+    </div>
+  </div>
+  <div class="gapbox">
+    <h3>The gap: nothing in the spec builds the real inputs yet</h3>
+    <ul>
+      <li><code>catalog.yaml</code> is one platform-held fixture, and the aliases file is a hand-checked fixture. WP-17 reads a finished <code>catalog.yaml</code>.</li>
+      <li>No work package covers Backstage or CMDB connectors, generating the identity table from manifests and IAM, or importing the Glue, Snowflake or Databricks information schema.</li>
+      <li>No work package builds the draft-catalog generator described above. WP-21 has only a test stand-in for the registry backend.</li>
+    </ul>
+    <p><b>Candidate G1 amendment, not yet drafted or signed:</b> add a work package whose done-when is “95% of slice nodes owned from the catalog import, with 0 IP aliases”.</p>
   </div>
 </section>
 
@@ -668,7 +864,16 @@ footer { padding-top: 16px; border-top: 1px solid var(--line); font-size: 13px; 
   $('#lifebtns').addEventListener('click', function (e) { var b = e.target.closest('.src'); if (!b) return; var k = b.getAttribute('data-l'); if (life[k]) delete life[k]; else life[k] = 1; if (k === 'code' && life.code) delete life.gone; renderLife(); var again = $('#lifebtns [data-l="' + k + '"]'); if (again) again.focus(); });
   $('#lifereset').addEventListener('click', function () { life = {}; renderLife(); });
 
-  function renderAll() { renderRail(); renderMap(); renderDetail(); renderPanel(); renderFields(); renderPr(); }
+  /* ---------- step list and real flow follow the selected phase ---------- */
+  function mark(el, on) { if (on) el.setAttribute('aria-current', 'step'); else el.removeAttribute('aria-current'); }
+  function renderFollow() {
+    $$('#steps [data-step]').forEach(function (b) { mark(b, +b.getAttribute('data-step') === phase); });
+    $$('#rf > li').forEach(function (li) { mark(li, +li.getAttribute('data-rf') === phase); });
+    $('#rfnow').textContent = 'phase ' + phase + ', ' + PH[phase].s;
+  }
+  $('#steps').addEventListener('click', function (e) { var b = e.target.closest('[data-step]'); if (!b) return; stop(); phase = +b.getAttribute('data-step'); renderAll(); });
+
+  function renderAll() { renderRail(); renderMap(); renderDetail(); renderPanel(); renderFields(); renderPr(); renderFollow(); }
   buildMap(); renderAll(); setPreset('dbt'); life = { iam: 1, code: 1 }; renderLife();
 })();
 </script>

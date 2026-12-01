@@ -85,6 +85,21 @@ code, .mono { font-family: var(--f-mono); }
 .summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
 .summary div { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; font-size: 13.5px; }
 .summary b { display: block; font: 600 14px var(--f-display); margin-bottom: 2px; }
+/* who sets each component up: one repository, the platform, or the owning team */
+.cfg { display: inline-block; justify-self: start; font: 500 10.5px/1 var(--f-mono); letter-spacing: 0.04em; text-transform: uppercase; padding: 4px 6px 3px; border-radius: 4px; white-space: nowrap; }
+.cfg.repo { background: var(--accent-soft); color: var(--accent); }
+.cfg.platform { background: var(--sunk); color: var(--muted); }
+.cfg.owner { background: var(--warn-soft); color: var(--warn); }
+.comp .cfg { margin-top: 5px; }
+.facts .cfg { display: block; width: fit-content; margin: 1px 0 4px; }
+.cfgkey { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; display: grid; gap: 10px; min-width: 0; }
+.cfgkey h2 { font-size: 17px; }
+.cfgkey > p { font-size: 13.5px; line-height: 1.5; }
+.cfg-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; }
+.cfg-groups > div { display: grid; gap: 6px; align-content: start; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; font-size: 13.5px; line-height: 1.5; min-width: 0; }
+.cfg-groups .muted { display: block; font-size: 12.5px; margin-top: 4px; }
+.cfgkey .why { border-left: 3px solid var(--accent); background: var(--accent-soft); padding: 8px 12px; border-radius: 0 6px 6px 0; max-width: 90ch; }
+.cfgkey ul { margin: 4px 0 0; padding-left: 18px; display: grid; gap: 3px; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 
@@ -92,7 +107,7 @@ code, .mono { font-family: var(--f-mono); }
   <header style="display:grid;gap:10px">
     <div class="eyebrow">Card-payments slice · lineage collection</div>
     <h1>Lineage Collection Components</h1>
-    <p>Twenty-six components in six layers. Signals already exist, collectors turn each signal into the same evidence event, one topic carries it all, the core turns evidence into trusted edges, the stores keep them, and the uses answer impact and root-cause questions. Click any component for what it takes in and puts out, or pick a trace to follow one real event through the chain.</p>
+    <p>Twenty-six components in six layers. Signals already exist, collectors turn each signal into the same evidence event, one topic carries it all, the core turns evidence into trusted edges, the stores keep them, and the uses answer impact and root-cause questions. Click any component for what it takes in and puts out, or pick a trace to follow one real event through the chain. Each component is tagged with who sets it up: a repository, the platform, or the owning team.</p>
     <p class="update"><b>Updated 27 November 2026.</b> Tested against a real system, the OpenTelemetry Demo, three components changed. Service edges now come from traces, because internal calls never pass the gateway; gateway logs cover only traffic entering the estate. Kafka hops are joined on the topic name. Access history reads Postgres statistics first, then Snowflake and Databricks. A check runner is added, and search and the catalog UI move to wave 5. A half-hour run of the demo confirmed the trace and topic edges and every accounting column, and showed that some lineage exists only while a feature flag is on. The full mapping, with a work package and a test for each component, is in <code>docs/09-component-build-sheet.md</code>.</p>
   </header>
 
@@ -101,6 +116,24 @@ code, .mono { font-family: var(--f-mono); }
     <div><b>One key</b>The resolver gives every node one URN, so all evidence for an edge lands on one record.</div>
     <div><b>One writer</b>Only the core writes the graph. Collectors can be added without touching it.</div>
   </div>
+
+  <section class="cfgkey" aria-labelledby="cfg-h">
+    <h2 id="cfg-h">Where each component gets its input, and who sets it up</h2>
+    <p class="muted">Only the first group asks anything of a repository. The tag on each component below shows which group it belongs to.</p>
+    <div class="cfg-groups">
+      <div><span class="cfg repo">Per repository</span><p>One <code>.lineage.yaml</code> file and one <code>lineage-ci</code> step in the repository’s own CI. The step runs the static extractors over the services, schemas and build outputs the file names.<span class="muted">Source code and PRs, CI scanners.</span></p></div>
+      <div><span class="cfg platform">Platform, set up once</span><p>Configured centrally, with no change to any repository: gateway and mesh log shipping, catalog and registry crawlers, the identity table built from deployment manifests and IAM, the OTel collector config, warehouse access history and OpenLineage.<span class="muted">The other collectors, the bus, the core, the stores, and three of the four uses.</span></p></div>
+      <div><span class="cfg owner">Owner-maintained</span><p>What owning teams keep in the systems they already use: catalog entries with owners and tiers, data contracts and DQ checks. Lineage reads them; teams do not copy them anywhere.<span class="muted">Registries, change and quality events, the contract gate.</span></p></div>
+    </div>
+    <p class="why"><b>Why catalog collection is not in <code>.lineage.yaml</code>.</b> The file describes one repository’s code: what to read and how to build it. Owners, tiers, identities and registry entries describe the whole estate, change on their own schedule and already have a system of record. Copying them into every repository would create a second copy that drifts, and would miss assets that have no repository, such as warehouse tables and topics. So phase 2 reads them centrally: the registry crawlers, the identity resolver (WP-15), the owner queues (WP-16) and the owner and tier overlay (WP-17).</p>
+    <div class="update"><b>Open gaps, found in review on 30 November and 1 December 2026.</b>
+      <ul>
+        <li>No work package yet builds connectors to a real catalog, CMDB, IAM or warehouse information schema. WP-17 reads the demo’s catalog file.</li>
+        <li>Nothing yet generates a draft catalog from code for owners to confirm.</li>
+        <li>The schema registry watcher (WP-21) has only a test stand-in backend. There is no Glue or Confluent adapter.</li>
+      </ul>
+    </div>
+  </section>
 
   <div class="traces" role="group" aria-label="Follow an event">
     <span class="lbl">Follow an event:</span>
@@ -162,6 +195,37 @@ code, .mono { font-family: var(--f-mono); }
     { id: 'u-gate', l: 'use', n: 'Contract gate', s: 'Stop a break before merge', what: 'Warns when a removed field has only probable consumers. Blocks when a tier 1 consumer is confirmed and has no alias or sign-off.', inp: 'The impact result for PR #482.', out: 'BLOCKED: fct_card_auth (tier 1, confirmed) reads merchant_category_code.\nAdd an alias or get sign-off from analytics.', ph: 'Phase 5', own: 'Developer productivity', run: 'CI check' },
     { id: 'u-rca', l: 'use', n: 'DQ alerts and RCA', s: 'Why did this break?', what: 'Walks upstream from a failing check and ranks every change on that path in the last 24 hours.', inp: 'DQ failure on mcc_decline_7d at 02:42.', out: '1. txn-enrichment hotfix deployed 02:03 (renamed mcc)\n2. ...\nNotify: fraud-ml, analytics', ph: 'Phase 5', own: 'Platform backend, analytics engineer', run: 'API on EKS' }
   ];
+  // Who sets each component up, and where its input comes from (added 1 December 2026).
+  const CFG = { repo: ['Repo', 'Per repository'], platform: ['Platform', 'Platform, set up once'], owner: ['Owner', 'Owner-maintained'] };
+  const SETUP = {
+    's-logs': ['platform', 'Platform and mesh teams, once: the access-log format and log shipping. Nothing per repository.'],
+    's-reg': ['owner', 'Each owning team, in the registry or catalog it already uses. Not in .lineage.yaml.'],
+    's-code': ['repo', 'Each producer team: one .lineage.yaml naming its services, schemas and build outputs.'],
+    's-run': ['platform', 'Platform, once: OpenLineage on the job runners and the OTel collector config. Services keep the spans they already emit.'],
+    's-wh': ['platform', 'Warehouse platform team, once: read access to the query history.'],
+    's-ev': ['owner', 'Owners write the contracts and DQ checks. CI, deploy tooling and the check runner publish the results.'],
+    'c-gw': ['platform', 'Platform, centrally. It reads the shipped logs.'],
+    'c-reg': ['platform', 'Platform, centrally: one crawler per registry or catalog, with read access from its admin. Gaps: no work package yet for real catalog, CMDB or IAM connectors, and the schema registry watcher has only a test stand-in, with no Glue or Confluent adapter.'],
+    'c-ci': ['repo', 'Each repository: the lineage-ci step reads .lineage.yaml and runs the static extractors in the repository’s own CI.'],
+    'c-rt': ['platform', 'Platform, centrally: it reads OpenLineage events and the OTel collector’s span metrics.'],
+    'c-acc': ['platform', 'Platform, centrally, with a read-only warehouse role.'],
+    'c-lib': ['platform', 'Platform backend. Collectors import it; source weights are set here once.'],
+    'b-topic': ['platform', 'Platform backend. Nothing per team.'],
+    'b-raw': ['platform', 'Platform backend. Nothing per team.'],
+    'k-res': ['platform', 'Platform. Its identity table is built centrally from crawler rows, deployment manifests and IAM; owners settle what stays unresolved.'],
+    'k-merge': ['platform', 'Platform backend. Nothing per team.'],
+    'k-score': ['platform', 'Platform backend. Thresholds are platform parameters, not set per team.'],
+    'k-recon': ['platform', 'Platform. Owners answer the queues it raises.'],
+    'k-write': ['platform', 'Platform backend. Nothing per team.'],
+    'st-graph': ['platform', 'Platform backend.'],
+    'st-alias': ['platform', 'Platform. Rows come from crawlers, deployment manifests, IAM and owner decisions.'],
+    'st-search': ['platform', 'Platform backend.'],
+    'u-cat': ['platform', 'Platform. The owners and tiers it shows come from the catalog, not from .lineage.yaml.'],
+    'u-impact': ['platform', 'Platform. It comments on PRs in repositories that run lineage-ci.'],
+    'u-gate': ['owner', 'Owners write the contracts it enforces. The platform sets the mode (observe, warn or block) centrally.'],
+    'u-rca': ['platform', 'Platform. It walks upstream from the checks owners define.']
+  };
+  const setupOf = id => SETUP[id] || ['platform', ''];
   const TRACES = {
     log: { name: 'A mesh log line', steps: [
       ['s-logs', 'txn-enrichment calls fraud-svc. Envoy writes one JSON line with the caller’s SPIFFE identity.'],
@@ -224,9 +288,11 @@ code, .mono { font-family: var(--f-mono); }
     C.filter(c => c.l === L.id).forEach(c => {
       const b = document.createElement('button');
       b.type = 'button'; b.className = 'comp'; b.id = 'comp-' + c.id;
-      b.innerHTML = '<b></b><small></small>';
+      b.innerHTML = '<b></b><small></small><span class="cfg"></span>';
       b.querySelector('b').textContent = c.n;
       b.querySelector('small').textContent = c.s;
+      const g = setupOf(c.id)[0], tag = b.querySelector('.cfg');
+      tag.classList.add(g); tag.textContent = CFG[g][0]; tag.title = CFG[g][1];
       b.addEventListener('click', () => { state.sel = c.id; if (state.trace) { const k = TRACES[state.trace].steps.findIndex(s => s[0] === c.id); if (k >= 0) state.step = k; } render(); });
       box.appendChild(b);
     });
@@ -272,9 +338,11 @@ code, .mono { font-family: var(--f-mono); }
     const c = byId(state.sel);
     const L = LAYERS.find(x => x.id === c.l);
     panel.style.setProperty('--lc', 'var(' + L.c + ')');
+    const su = setupOf(c.id);
     panel.innerHTML = stepHtml +
       '<div class="tag">' + esc(L.name) + '</div><h2>' + esc(c.n) + '</h2><p style="font-size:14px">' + esc(c.what) + '</p>' +
-      '<dl class="facts"><dt>Built in</dt><dd>' + esc(c.ph) + '</dd><dt>Owner</dt><dd>' + esc(c.own) + '</dd><dt>Runs on</dt><dd>' + esc(c.run) + '</dd></dl>' +
+      '<dl class="facts"><dt>Built in</dt><dd>' + esc(c.ph) + '</dd><dt>Owner</dt><dd>' + esc(c.own) + '</dd><dt>Runs on</dt><dd>' + esc(c.run) + '</dd>' +
+      '<dt>Set up by</dt><dd><span class="cfg ' + su[0] + '">' + esc(CFG[su[0]][1]) + '</span> ' + esc(su[1]) + '</dd></dl>' +
       '<div class="ex"><span class="k">Takes in</span><pre>' + esc(c.inp) + '</pre></div>' +
       '<div class="ex"><span class="k">Puts out</span><pre>' + esc(c.out) + '</pre></div>';
     const p = document.getElementById('prev'), n = document.getElementById('next');

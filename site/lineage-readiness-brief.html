@@ -545,6 +545,18 @@ python3 code/observed_edges.py --selftest
 python3 code/observed_edges.py &lt;capture&gt; fixtures/otel-demo-3.1.0/golden-graph.json --aliases fixtures/otel-demo-3.1.0/aliases.json
 python3 code/run_checks.py &lt;capture&gt; fixtures/otel-demo-3.1.0 --events fixtures/otel-demo-3.1.0/capture-2026-11-27/change-events.jsonl</pre>
     </div>
+    <p class="conclusion"><b>Open gaps from review, 30 November to 1 December.</b> Six gaps came up. None blocks wave 0. Two matter for our own data: nothing yet connects to our real catalog, CMDB or identity systems, and schemas kept in an external registry such as Glue or Confluent cannot be collected yet. Neither has a work package. The other four limit how fast and how widely the build-time scan reads a repository.</p>
+    <div class="eng" style="display:grid;gap:10px">
+      <h3><span class="eng-tag">Engineers</span>The six gaps</h3>
+      <ul class="clean small">
+        <li><b>Catalog connectors and identity-table generation are not work packages yet.</b> WP-17 overlays owners and tiers from the demo's <code>catalog.yaml</code>, and WP-15 resolves names against the twin's <code>aliases.json</code>. Nothing connects to a real catalog, CMDB, IAM or warehouse information schema, builds the identity table from deployment manifests and IAM, or drafts a catalog from code for owners to confirm.</li>
+        <li><b>External schema registries.</b> The registry watcher (WP-21, <code>src/lineage/extractors/protobuf/registry.py</code>) has only a local test stand-in backend; there is no Glue or Confluent adapter. A <code>schemas[]</code> entry in <code>.lineage.yaml</code> names a path in the repository and cannot reference a registry subject. The proposed fix, a pinned subject and version, changes the onboarding contract, so it needs a G1 amendment.</li>
+        <li><b>One schema edit re-reads every service.</b> Service extractors take every <code>.proto</code> and <code>.sql</code> file in the repository as an input (<code>collect_schema_input_refs</code>), and the input hash decides what is unchanged. In a monorepo, one <code>.proto</code> edit re-reads every service, not only those that use it.</li>
+        <li><b><code>build.reuse_artifacts</code> only helps with committed artifacts.</b> The runner reads files from git at the commit, so a descriptor set or dbt manifest that CI builds but does not commit is not seen, and the extractor works from source.</li>
+        <li><b><code>build.max_minutes</code> is a hard deadline, while IA-1 is a p95 target.</b> The runner stops every scan at the deadline (5 minutes by default) and fails open. In the 5% of scans IA-1 allows to run longer, units still running are marked <code>over_budget</code>, publish nothing new and keep their previous evidence until a later scan finishes them.</li>
+        <li><b>Code outside a service's <code>path</code> is not read.</b> Each service is scanned within its own <code>path</code>, so field mappings made in shared libraries elsewhere in the repository are missed.</li>
+      </ul>
+    </div>
   </section>
 
   <!-- ASKS -->

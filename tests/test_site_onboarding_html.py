@@ -635,6 +635,14 @@ Promise.resolve().then(() => {{
     const tip2 = copyTip.textContent;
     process.stdout.write(JSON.stringify({{
       waveCardsCount: waveGrid.children.length,
+      waveExampleCount: waveGrid.children.filter((card) =>
+        card.children.some((c) => c.tagName === "DETAILS" && c.children[0] && c.children[0].tagName === "SUMMARY")
+      ).length,
+      checklistCount: chkList.children.length,
+      checklistExplainCount: chkList.children.filter((li) =>
+        li.children.length === 2 && li.children[0].tagName === "LABEL" && li.children[1].tagName === "DETAILS"
+      ).length,
+      chk10Text: chkList.children[9] ? chkList.children[9].textContent : "",
       step1Selected,
       step0HiddenAfterArrow,
       step1HiddenAfterArrow,
@@ -653,6 +661,11 @@ Promise.resolve().then(() => {{
 """
     out = _run_node(harness_script)
     assert out["waveCardsCount"] == 4
+    assert out["waveExampleCount"] == 4
+    assert out["checklistCount"] == 10
+    assert out["checklistExplainCount"] == 10
+    assert "Why: " in out["chk10Text"] and "Example: " in out["chk10Text"]
+    assert ">= 90% precision and recall" in out["chk10Text"]
     assert out["step1Selected"] == "true"
     assert out["step0HiddenAfterArrow"] == "until-found"
     assert out["step1HiddenAfterArrow"] is None
@@ -1165,3 +1178,39 @@ process.stdout.write(JSON.stringify({{ observe: run("observe"), warn: run("warn"
     assert "kafka://otel-demo/orders#shipping_address.zip_code" in message
     assert out["disputed"]["disputeResult"]["routedOwner"] == "team-payments"
     assert "not github.com" in out["warn"]["commentJson"]["provider"]
+
+
+def test_certification_and_block_mode_thresholds_are_stated_separately() -> None:
+    """Certified = G3 + corpora + >= 90% weekly report; block mode needs >= 95% warn precision (IA-5)."""
+    script = f"""
+const core = require({json.dumps(str(CORE_JS))});
+process.stdout.write(JSON.stringify({{
+  ledger: core.WAVE_LEDGER.map((w) => ({{ id: w.id, intro: w.example && w.example.intro, steps: w.example ? w.example.steps.length : 0 }})),
+  checklist: core.CHECKLIST_ITEMS.map((c) => ({{ id: c.id, text: c.text, why: c.why, example: c.example }})),
+  step5: core.ONBOARDING_STEPS[5],
+}}));
+"""
+    out = _run_node(script)
+    for wave in out["ledger"]:
+        assert wave["intro"], wave["id"]
+        assert 4 <= wave["steps"] <= 6, wave["id"]
+    assert len(out["checklist"]) == 10
+    for item in out["checklist"]:
+        assert item["why"] and item["example"], item["id"]
+    chk10 = out["checklist"][9]
+    assert chk10["id"] == "chk-10"
+    assert "G3" in chk10["text"] and "corpora" in chk10["text"] and ">= 90%" in chk10["text"]
+    assert "95%" not in chk10["text"]
+    assert ">= 95%" in chk10["why"] and "IA-5" in chk10["why"]
+    done = out["step5"]["done"]
+    assert "corpora" in done and ">= 90% precision and recall" in done
+    assert "separate step" in done and ">= 95%" in done
+
+    html = GUIDE_HTML.read_text(encoding="utf-8")
+    assert "the first weekly report shows &gt;= 90% precision and recall" in html
+    assert "before enabling block mode" not in html
+    for detail_id in ("builder-why-fields", "sim-how-to-read", "sim-quick-try"):
+        assert f'<details class="explain" id="{detail_id}">' in html
+
+    app = APP_JS.read_text(encoding="utf-8")
+    assert "Switching the tier-1 ODCS PR gate to block is separate" in app

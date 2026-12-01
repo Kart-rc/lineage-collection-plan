@@ -28,6 +28,7 @@
   --warn: #f0a94b; --warn-soft: #3a2a12; --miss: #f08a80; --miss-soft: #3d1f1c;
   --code-bg: #0a0e13; --code-ink: #dbe4ee; color-scheme: dark; }
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 body { background: var(--bg); color: var(--ink); font: 15px/1.6 var(--f-body); }
 .wrap { max-width: 980px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 0 64px; }
 h1, h2, h3 { font-family: var(--f-display); text-wrap: balance; line-height: 1.2; margin: 0; }
@@ -229,6 +230,8 @@ ul.plain { margin: 0; padding-left: 20px; display: grid; gap: 6px; max-width: 70
   <h2>Before day 1: people, access and logs</h2>
   <p>Most first months stall on access, not code. Start these requests a week or two early, because each one waits on another team.</p>
   <div class="panel week" id="list-before"></div>
+  <p>The second list does not block day 1. Each item waits on another team, and code and catalog collection in phases 2 and 3 depend on it, so start it now.</p>
+  <div class="panel week" id="list-later"></div>
 </section>
 
 <section id="plan">
@@ -404,8 +407,8 @@ ul.plain { margin: 0; padding-left: 20px; display: grid; gap: 6px; max-width: 70
 
 <section id="r-risks">
   <div class="eyebrow">Risks</div>
-  <h2>Ten risks, rated, each with an early signal and a mitigation</h2>
-  <p>Likelihood and impact are rated low, medium or high for the slice in its first 30 days. Click a risk on the grid, and switch the view to see where the mitigations should move it.</p>
+  <h2>Thirteen risks, rated, each with an early signal and a mitigation</h2>
+  <p>Likelihood and impact are rated low, medium or high for the slice in its first 30 days. R11 to R13 come from code and catalog collection, so they are rated for phases 2 and 3. Click a risk on the grid, and switch the view to see where the mitigations should move it.</p>
   <div class="rg-filters" role="group" aria-label="Risk view">
     <button class="rg-chip" type="button" data-v="before" aria-pressed="true">Before mitigation</button>
     <button class="rg-chip" type="button" data-v="after" aria-pressed="false">After mitigation</button>
@@ -690,6 +693,13 @@ ev.flush()
     { id: 'p5', day: 'Prep', t: 'Find out which callers are outside the mesh', how: 'List the slice namespaces with sidecar injection on, then any workload that calls a slice service without one: batch jobs, Lambda functions, older VMs. These become unresolved callers unless they send an x-client-id header.', done: 'A short list of unmeshed callers with their owners.', who: 'Streaming' },
     { id: 'p6', day: 'Prep', t: 'Create the repos', how: 'lineage-infra for Terraform and Helm, lineage-platform for the core, lineage-collectors for the collectors and the shared evidence library. Add CI and code owners on day 1.', done: 'Three empty repos with CI that passes.', who: 'Platform backend' }
   ];
+  const LATER = [
+    { id: 'n1', day: 'Ph 2', t: 'Set service.criticality in each slice service’s OTEL_RESOURCE_ATTRIBUTES', how: 'Tiers are read from this attribute: critical is tier 1, high is tier 2, medium and low are tier 3. It goes in deployment config, not code, so each owner can set it in minutes.', done: 'Every slice service reports service.criticality in the telemetry it sends.', who: 'Slice owners' },
+    { id: 'n2', day: 'Ph 3', t: 'Make OTEL_SERVICE_NAME match the service name in .lineage.yaml', how: 'Runtime spans name a service by OTEL_SERVICE_NAME. The CI runner names it by services[].name in the repository’s .lineage.yaml. If one says checkout and the other checkout-svc, the identity table needs an alias for each, or the service appears as two nodes.', done: 'One name per slice service, the same in telemetry, in .lineage.yaml and in aliases.json.', who: 'Slice owners, platform backend' },
+    { id: 'n3', day: 'Ph 2', t: 'Export CODEOWNERS or team labels as owner hints', how: 'They give a first guess at who owns each service, table and topic. They are only hints. A repository often lists one team for everything, so a person confirms each owner in the owner queue before alerts go to them.', done: 'An owner hint for each slice service, marked unconfirmed.', who: 'You' },
+    { id: 'n4', day: 'Ph 3', t: 'List the schema registry subjects the slice uses', how: 'Each topic’s subject and current version in Glue or Confluent. The CI runner reads schemas only from the repository and has no registry adapter yet. So commit each schema, or a compiled descriptor set, and list it under schemas in .lineage.yaml.', done: 'Each slice topic has a subject, a version and a committed copy of its schema.', who: 'Streaming' },
+    { id: 'n5', day: 'Ph 2', t: 'Gather deploy manifests and IAM roles for the identity table', how: 'Manifests map each workload to its service account, and IAM maps roles to services. Together they let the identity table name a caller from its SPIFFE name or role, never from an IP address. The day-11 alias seed can start from them too.', done: 'A manifest and a role list for every slice service, one service account each (assumption A6).', who: 'Platform backend' }
+  ];
   const WEEKS = [
     { name: 'Week 1: decide and draw the baseline', note: 'Phase 0', tasks: [
       { id: 'd1', day: 'Day 1', t: 'Kick off with slice owners and make the three week-1 decisions', how: 'Graph store: Neptune if you want to own the model, DataHub if you want a UI and catalog from day one. Scope: which gateways and which mesh. Slice: confirm card payments, with PR #482 as the test change.', done: 'The three decisions written in one page that owners have seen.', who: 'You, platform backend' },
@@ -729,7 +739,7 @@ ev.flush()
   let ticks = {};
   try { ticks = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { ticks = {}; }
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(ticks)); } catch (e) {} };
-  const all = BEFORE.concat(...WEEKS.map(w => w.tasks));
+  const all = BEFORE.concat(LATER, ...WEEKS.map(w => w.tasks));
 
   function taskEl(t) {
     const li = document.createElement('div');
@@ -750,6 +760,9 @@ ev.flush()
   const before = document.getElementById('list-before');
   before.innerHTML = '<div class="week-head"><h3>Prerequisites and access</h3><span class="count" data-c="before"></span></div>';
   BEFORE.forEach(t => before.appendChild(taskEl(t)));
+  const later = document.getElementById('list-later');
+  later.innerHTML = '<div class="week-head"><h3>Start now, needed from phase 2</h3><span class="count" data-c="later"></span></div>';
+  LATER.forEach(t => later.appendChild(taskEl(t)));
   const weeksEl = document.getElementById('weeks');
   WEEKS.forEach((w, i) => {
     const p = document.createElement('div');
@@ -766,6 +779,7 @@ ev.flush()
     document.getElementById('progBar').style.width = (100 * n / all.length) + '%';
     const c = (list) => list.filter(t => ticks[t.id]).length + ' of ' + list.length;
     document.querySelector('[data-c="before"]').textContent = c(BEFORE);
+    document.querySelector('[data-c="later"]').textContent = c(LATER);
     WEEKS.forEach((w, i) => { document.querySelector('[data-c="w' + i + '"]').textContent = c(w.tasks); });
   }
 
@@ -998,7 +1012,10 @@ ev.flush()
     { id: 'R7', t: 'Engineers get pulled onto incidents or other priorities', l: 2, i: 2, la: 1, ia: 2, why: 'Three people is a thin team, and one lost week moves the gate.', m: 'Protected time agreed with the sponsor, and a short weekly demo so slippage shows early.', sig: 'A weekly demo missed.', own: 'You' },
     { id: 'R8', t: 'Scope creeps into Kafka and warehouse edges in month 1', l: 2, i: 1, la: 1, ia: 1, why: 'Once people see a graph they ask for the rest of the slice.', m: 'Point to the phase plan. Log every request for phases 2 to 4 and say when it lands.', sig: 'New asks in week 2.', own: 'You' },
     { id: 'R9', t: 'Log volume and cost surprise when export widens', l: 1, i: 2, la: 1, ia: 1, why: 'Slice-only volume is small, but whole-estate access logs are not.', m: 'Size from the sample hour. Drop health checks at the filter. Keep raw lines 30 days. Plan to aggregate at the source before widening.', sig: 'Firehose bytes above the estimate in week 2.', own: 'Platform backend' },
-    { id: 'R10', t: 'Nobody uses the graph after day 30', l: 2, i: 3, la: 1, ia: 2, why: 'Lineage that answers no one’s question becomes shelfware, and the trust loop never starts.', m: 'Name the first consumer before day 1: incident RCA or the PR impact bot in phase 3. Show the undocumented-caller finding at the readout, and ask for a decision there.', sig: 'No one outside the team has queried the graph by day 30.', own: 'You, sponsor' }
+    { id: 'R10', t: 'Nobody uses the graph after day 30', l: 2, i: 3, la: 1, ia: 2, why: 'Lineage that answers no one’s question becomes shelfware, and the trust loop never starts.', m: 'Name the first consumer before day 1: incident RCA or the PR impact bot in phase 3. Show the undocumented-caller finding at the readout, and ask for a decision there.', sig: 'No one outside the team has queried the graph by day 30.', own: 'You, sponsor' },
+    { id: 'R11', t: 'Owners taken from code are wrong, so alerts reach the wrong team', l: 3, i: 2, la: 1, ia: 2, why: 'Code can suggest an owner but cannot say who is accountable. CODEOWNERS often names one team for a whole repository, as it does in the demo the plan was tested on.', m: 'Use code for hints only: CODEOWNERS, team labels, the service that writes a table. Send every drafted owner to the owner queue, and treat it as unconfirmed until a person accepts it.', sig: 'In the draft catalog, one team owns more than a third of the slice’s nodes.', own: 'You, slice owners' },
+    { id: 'R12', t: 'Field mappings in shared-library code are missed', l: 2, i: 2, la: 1, ia: 2, why: 'The CI runner reads only the files under each service’s path in .lineage.yaml. A mapper in a shared library elsewhere in the repository, or in another repository, is never read, so its field edges are missing.', m: 'Ask in the golden-graph workshop where field-mapping code lives. Where it sits in a shared library, have the owner declare those field edges, and keep the gap visible so impact reports say the path is unknown there instead of ending it.', sig: 'A golden field edge whose mapping code is outside every service path.', own: 'Developer productivity, slice owners' },
+    { id: 'R13', t: 'One .proto change re-reads every service in a monorepo', l: 2, i: 1, la: 1, ia: 1, why: 'Each service’s input-schema hash covers every .proto and .sql file in the repository. In a monorepo, editing one schema invalidates every service, so the pull-request check does more work and takes longer. The graph stays correct.', m: 'Time the pull-request check on the largest monorepo before onboarding it. A per-service uses: list for schema inputs is an open decision for G1. Until it lands, accept the re-read.', sig: 'The pull-request check on a monorepo takes more than 5 minutes.', own: 'Developer productivity' }
   ];
   const LV = ['', 'Low', 'Medium', 'High'];
   let view = 'before', selR = 'R1';

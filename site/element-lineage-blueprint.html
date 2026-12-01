@@ -833,6 +833,24 @@ Scenario: PR #482 renames a contract field
     </div>
   </div>
 
+  <div class="sec" id="open-decisions">
+    <h2>Five open decisions raised by reader questions</h2>
+    <p>Questions asked on these pages at the end of November 2026 found five gaps the spec has not closed. Examples: what if schemas live in an external registry? Can the code collect the catalog phase? Why does one repository list several services? Each answer changes the spec, so each goes through G1 before an agent builds it.</p>
+    <div class="scroll">
+      <table class="plain">
+        <thead><tr><th>Decision</th><th>Why it matters</th><th>Recommendation</th><th>Who</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">(a) When a registry holds a topic's schema, which copy is the source of truth?</th><td>D9 allows one source for each kind of field truth, and today that is the compiled descriptor in the repository. The runner reads schemas only from the repository, so it never sees a schema that is registered but not committed.</td><td>The registry (MSK with Glue, or Confluent) is the source. The repository copy is checked against it, and a mismatch becomes a finding.</td><td>Platform lead and streaming owners</td></tr>
+          <tr><th scope="row">(b) Should <code>.lineage.yaml</code> accept a pinned registry reference?</th><td><code>ctx.schema_at</code> reads from the repository only. The registry watcher runs only against the local twin, and there is no Glue or Confluent adapter.</td><td>Yes. An entry such as <code>{kind: protobuf, registry: glue://lineage-dev/orders, version: 7}</code> would be fetched by the runner before the sandbox starts, so extractors stay offline. Until then, commit the schema or a descriptor set to the repository.</td><td>G1: domain owner and platform lead</td></tr>
+          <tr><th scope="row">(c) Add catalog connectors and identity-table generation as slice 2 work packages?</th><td>Phase 2 is catalog collection, but WP-15 to WP-17 read a hand-written <code>catalog.yaml</code>. No package covers:<ul class="tight"><li>Backstage or a CMDB;</li><li>building the identity table from deploy manifests and IAM;</li><li>the information schema in Glue, Snowflake or Databricks.</li></ul></td><td>Yes, one package per source. Each is done when 95% of the slice's nodes have an owner from a system of record and no identity alias is an IP address.</td><td>Platform lead</td></tr>
+          <tr><th scope="row">(d) Generate a draft catalog from code and configuration?</th><td>Some catalog facts are in code:<ul class="tight"><li>tier from <code>service.criticality</code>;</li><li>a table's owner from the service that writes it;</li><li>a flag's owner from its first reader;</li><li>identities from deploy manifests.</li></ul>Owners are not in code. The demo's CODEOWNERS names one team for everything (D24).</td><td>Yes, as a draft only. Each drafted fact goes to the owner queue and stays at the declared weight of 0.50 until an owner confirms it.</td><td>Data governance and platform lead</td></tr>
+          <tr><th scope="row">(e) Scope schema inputs per service with a <code>uses:</code> list?</th><td>Each unit's input-schema hash covers every <code>.proto</code> and <code>.sql</code> file in the repository. In a monorepo, one <code>.proto</code> edit makes the runner re-read every service.</td><td>Yes, as an optional <code>uses:</code> list on each service entry. Without one, the default stays repository-wide as today, so nothing already onboarded changes.</td><td>Developer productivity</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note">The recommendations are proposals for G1, not decisions. Today's behaviour is in <code>lineage-ci/README.md</code> and in decisions D9 and D24 of <code>docs/08-build-decisions.md</code>. Signed amendments are recorded under <code>factory/gates/</code>.</p>
+  </div>
+
   <div class="sec">
     <h2>What to keep in proportion</h2>
     <ul class="tight">
