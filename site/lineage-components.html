@@ -342,7 +342,7 @@ code, .mono { font-family: var(--f-mono); }
     panel.innerHTML = stepHtml +
       '<div class="tag">' + esc(L.name) + '</div><h2>' + esc(c.n) + '</h2><p style="font-size:14px">' + esc(c.what) + '</p>' +
       '<dl class="facts"><dt>Built in</dt><dd>' + esc(c.ph) + '</dd><dt>Owner</dt><dd>' + esc(c.own) + '</dd><dt>Runs on</dt><dd>' + esc(c.run) + '</dd>' +
-      '<dt>Set up by</dt><dd><span class="cfg ' + su[0] + '">' + esc(CFG[su[0]][1]) + '</span>' + esc(su[1]) + '</dd></dl>' +
+      '<dt>Set up by</dt><dd><span class="cfg ' + su[0] + '">' + esc(CFG[su[0]][1]) + '</span> ' + esc(su[1]) + '</dd></dl>' +
       '<div class="ex"><span class="k">Takes in</span><pre>' + esc(c.inp) + '</pre></div>' +
       '<div class="ex"><span class="k">Puts out</span><pre>' + esc(c.out) + '</pre></div>';
     const p = document.getElementById('prev'), n = document.getElementById('next');
