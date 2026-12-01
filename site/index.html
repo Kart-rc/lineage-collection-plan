@@ -4,11 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="color-scheme" content="light dark">
-  <title>Lineage Collection Platform — Site Guides Hub</title>
+  <title>Lineage Collection: Start Here</title>
+  <meta name="description" content="What lineage collection does, in five parts, with one real example. Start here before the deeper pages.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
   <link rel="stylesheet" href="assets/onboarding.css">
+  <link rel="stylesheet" href="assets/start.css">
 </head>
 <body>
   <a class="skip-link" href="#main-content">Skip to main content</a>
@@ -17,80 +19,304 @@
     <header class="site-header">
       <div class="topbar">
         <nav class="site-nav" aria-label="Site pages">
-          <a href="index.html" aria-current="page">Hub</a>
-          <a href="lineage-onboarding-guide.html">Onboarding Workbench</a>
-          <a href="lineage-starter-kit.html">Starter Kit</a>
-          <a href="lineage-components.html">Components</a>
-          <a href="lineage-plan-walkthrough.html">Plan Walkthrough</a>
+          <a href="index.html" aria-current="page">Start here</a>
           <a href="lineage-readiness-brief.html">Readiness Brief</a>
+          <a href="lineage-plan-walkthrough.html">Plan Walkthrough</a>
+          <a href="lineage-components.html">Components</a>
           <a href="element-lineage-blueprint.html">Element Blueprint</a>
+          <a href="lineage-onboarding-guide.html">Onboarding Guide</a>
+          <a href="lineage-starter-kit.html">Starter Kit</a>
         </nav>
         <div class="topbar-actions">
           <button type="button" class="btn" id="btn-theme-toggle" aria-pressed="false">Theme: Light</button>
         </div>
       </div>
 
-      <div class="hero-band">
-        <div class="eyebrow">Lineage Collection Platform · Documentation &amp; Interactive Tools</div>
-        <h1>Lineage Platform Interactive Guides</h1>
+      <div class="hero-band start-hero">
+        <div class="eyebrow">Lineage collection · start here</div>
+        <h1>Where our data comes from and where it goes, in five parts</h1>
         <p class="lede">
-          Central hub for application onboarding, component architecture, starter-kit validation, and element-level lineage blueprints across Waves 0–5.
+          Lineage is a map of how data moves: which services call each other, which fields feed which columns, and who reads what.
+          This page explains the five things the platform does with that map, using one real example throughout, so you know which page to open next.
         </p>
+        <div class="start-meta">
+          <span>About 6 minutes to read</span>
+          <span>No background needed</span>
+        </div>
+        <nav class="section-jump" aria-label="The five parts">
+          <a href="#part-map">1 · Service map</a>
+          <a href="#part-trace">2 · Trace a path</a>
+          <a href="#part-fields">3 · Field-level deep dive</a>
+          <a href="#part-incremental">4 · Incremental updates</a>
+          <a href="#part-impact">5 · Impact analysis</a>
+        </nav>
       </div>
     </header>
 
     <main id="main-content">
-      <section class="wb-section" aria-labelledby="h-hub">
-        <div class="sec-head">
-          <div class="sec-head-text">
-            <div class="eyebrow">6 Interactive Guides</div>
-            <h2 id="h-hub">Explore Platform Pages</h2>
+      <section class="start-section" aria-labelledby="h-picture">
+        <h2 id="h-picture">The whole system in one picture</h2>
+        <p>
+          The platform reads evidence our systems already produce, joins it into one map that we own, and puts that map to five uses.
+          Most of the collecting uses existing tools. The part we build is the join: one name for every service, table and field, and one dated record of every connection with how sure we are of it.
+        </p>
+        <div class="sys">
+          <div class="sys-col">
+            <h3>Evidence we already have</h3>
+            <ul>
+              <li>Traces from running services</li>
+              <li>Code and schemas, read in CI</li>
+              <li>Database query logs and job runs</li>
+              <li>Owners and tiers from the catalog</li>
+            </ul>
+          </div>
+          <div class="sys-arrow" aria-hidden="true"></div>
+          <div class="sys-col own">
+            <h3>One lineage map</h3>
+            <p class="small">Every connection carries its evidence, a confidence score and the dates it was true. This is the part we own.</p>
+          </div>
+          <div class="sys-arrow" aria-hidden="true"></div>
+          <div class="sys-col">
+            <h3>Five uses</h3>
+            <ol>
+              <li><a href="#part-map">Service map</a>: who calls whom</li>
+              <li><a href="#part-trace">Trace a path</a> for one use case</li>
+              <li><a href="#part-fields">Field-level lineage</a> from code</li>
+              <li><a href="#part-incremental">Incremental updates</a> when a source changes</li>
+              <li><a href="#part-impact">Impact analysis</a> before a change merges</li>
+            </ol>
+          </div>
+        </div>
+        <p class="small muted">Each part builds on the one before it: the service map is the skeleton, fields hang off it, and impact analysis walks it.</p>
+      </section>
+
+      <section class="start-section" aria-labelledby="h-example">
+        <h2 id="h-example">The example: an online shop's order</h2>
+        <p>
+          Every example below follows one real order flow, the open-source OpenTelemetry Demo shop at release 3.1.0.
+          It is the system the build is tested against, and every connection in it is checked against a line of its public code.
+        </p>
+        <ol class="flow" aria-label="The order flow, from the website to the finance dashboard">
+          <li><span>website</span></li>
+          <li><span>checkout</span></li>
+          <li><span>orders (Kafka topic)</span></li>
+          <li><span>accounting</span></li>
+          <li><span>accounting tables</span></li>
+          <li><span>dbt models</span></li>
+          <li><span>finance dashboard</span></li>
+        </ol>
+        <p class="note">
+          Some deeper pages use an earlier, made-up example: card payments flowing into a fraud model (<code>payments-svc</code>, <code>fct_card_auth</code>, PR #482).
+          It works the same way. <a href="https://github.com/Kart-rc/lineage-collection-plan/blob/main/docs/07-reference-slice-otel-demo.md#how-the-illustrative-slice-maps">Doc 07 maps one to the other</a>.
+        </p>
+      </section>
+
+      <section class="start-section" aria-labelledby="h-parts">
+        <h2 id="h-parts">The five parts</h2>
+
+        <article class="part" id="part-map" aria-labelledby="h-part-map">
+          <div class="part-head">
+            <span class="part-num" aria-hidden="true">1</span>
+            <h3 id="h-part-map">Service map</h3>
+          </div>
+          <p class="part-q">Which services call which, and what is affected if one of them fails?</p>
+          <dl>
+            <dt>How</dt>
+            <dd>
+              <p>Every service already sends traces. Walking each trace from caller to callee gives connections like “checkout calls payment”, with no code change by any team. Gateway and service-mesh logs add the traffic that enters from outside, and are the main source where a mesh exists.</p>
+            </dd>
+            <dt>Example</dt>
+            <dd>
+              <p>The checked answer for the shop has 23 connections between its services, the orders topic and its databases. On 27 November a run over live traces found 18 of them, every one correct, including all 13 that the demo's own tests assert. Asking “who calls payment?” returns “checkout” in seconds.</p>
+            </dd>
+            <dt>Go deeper</dt>
+            <dd>
+              <ul>
+                <li><a href="lineage-plan-walkthrough.html">Plan Walkthrough</a>: watch the map fill in, phase by phase</li>
+                <li><a href="lineage-components.html">Components</a>: where each signal comes from</li>
+                <li><a href="lineage-starter-kit.html">Starter Kit</a>: stand up the first collector in 30 days</li>
+                <li><a href="https://github.com/Kart-rc/lineage-collection-plan/blob/main/docs/08-build-decisions.md">Doc 08, decision D7</a>: why traces come first</li>
+              </ul>
+            </dd>
+          </dl>
+        </article>
+
+        <article class="part" id="part-trace" aria-labelledby="h-part-trace">
+          <div class="part-head">
+            <span class="part-num" aria-hidden="true">2</span>
+            <h3 id="h-part-trace">Trace the path for a use case</h3>
+          </div>
+          <p class="part-q">For one business flow, what route does the data take from start to finish?</p>
+          <dl>
+            <dt>How</dt>
+            <dd>
+              <p>Pick a starting point, such as an order, a report or a column, and walk the map forward (“what does this feed?”) or backward (“where does this come from?”). Each step shows the evidence behind it and how sure the map is.</p>
+            </dd>
+            <dt>Example</dt>
+            <dd>
+              <p>Start at “place an order” and walk forward: website, checkout, the orders topic, the accounting service, three accounting tables, the dbt models and the finance orders dashboard. A finance analyst whose number looks wrong walks the same route backward.</p>
+              <p>The same walk proves where data must not go. Card numbers travel from checkout to payment and stop there; they never reach the orders topic or the accounting tables. The platform checks that rule on every change.</p>
+            </dd>
+            <dt>Go deeper</dt>
+            <dd>
+              <ul>
+                <li><a href="lineage-readiness-brief.html#use-case">Readiness Brief</a>: click through the order flow in five scenarios</li>
+                <li><a href="lineage-components.html">Components</a>: five traces that follow one event end to end</li>
+                <li><a href="https://github.com/Kart-rc/lineage-collection-plan/blob/main/docs/07-reference-slice-otel-demo.md">Doc 07</a>: the full flow and its checked answer</li>
+              </ul>
+            </dd>
+          </dl>
+        </article>
+
+        <article class="part" id="part-fields" aria-labelledby="h-part-fields">
+          <div class="part-head">
+            <span class="part-num" aria-hidden="true">3</span>
+            <h3 id="h-part-fields">Deep dive: field-level lineage from code</h3>
+          </div>
+          <p class="part-q">Which exact field feeds this column, and which line of code moves it?</p>
+          <dl>
+            <dt>How</dt>
+            <dd>
+              <p>Static code analysis in CI reads each hop with the right tool for it: protobuf schemas, rules for Go and C# code, and a SQL parser for dbt. Each connection points to the file and line that creates it. Runtime evidence, such as database spans and query logs, then confirms it really happens.</p>
+            </dd>
+            <dt>Example</dt>
+            <dd>
+              <p>The customer's zip code, hop by hop:</p>
+              <ol class="hops">
+                <li><span>Order request <code>address.zip_code</code> → orders topic <code>shipping_address.zip_code</code></span><span class="src">checkout, <code>main.go</code> line 387: <code>ShippingAddress: req.Address</code></span></li>
+                <li><span>Orders topic → table <code>accounting.shipping.zip_code</code></span><span class="src">accounting, <code>Consumer.cs</code> line 126: <code>ZipCode = order.ShippingAddress.ZipCode</code></span></li>
+                <li><span>Table → dbt model <code>stg_shipping.zip_code</code></span><span class="src"><code>stg_shipping.sql</code>: <code>select *</code></span></li>
+              </ol>
+              <p>No product we assessed delivers this through service code; tools are strong only where SQL runs. That gap is the part we build.</p>
+            </dd>
+            <dt>Go deeper</dt>
+            <dd>
+              <ul>
+                <li><a href="element-lineage-blueprint.html#fit">Element Blueprint, Fit to the slice</a>: who can see fields on each hop</li>
+                <li><a href="element-lineage-blueprint.html#market">Element Blueprint, Market</a>: what vendors cover and where they stop</li>
+                <li><a href="https://github.com/Kart-rc/lineage-collection-plan/blob/main/docs/06-element-lineage-factory-spec.md#baseline-one-extractor-per-hop">Doc 06, one extractor per hop</a></li>
+              </ul>
+            </dd>
+          </dl>
+        </article>
+
+        <article class="part" id="part-incremental" aria-labelledby="h-part-incremental">
+          <div class="part-head">
+            <span class="part-num" aria-hidden="true">4</span>
+            <h3 id="h-part-incremental">Incremental lineage when a source changes</h3>
+          </div>
+          <p class="part-q">When code, a schema or a table changes, does the map change with it, without rescanning everything?</p>
+          <dl>
+            <dt>How</dt>
+            <dd>
+              <p>Every merge, new schema version or table change is an event. The platform re-reads only what it touches, decided by three fingerprints: the code itself, the schemas that code reads, and the version of the tool reading it. Each connection keeps two dates, when it was true and when the map learned it, so history is corrected but never silently rewritten.</p>
+            </dd>
+            <dt>Example</dt>
+            <dd>
+              <p>In November 2025 the shop moved its three accounting tables to a new schema. The old connections close on that date and new ones open, so “what fed this column last June?” still gets the right answer.</p>
+              <p>And because <code>stg_shipping</code> uses <code>select *</code>, a column added to <code>accounting.shipping</code> changes what that model outputs although its SQL never changed. The schema fingerprint catches it. A merge that touches three models re-reads three, not three thousand.</p>
+            </dd>
+            <dt>Go deeper</dt>
+            <dd>
+              <ul>
+                <li><a href="element-lineage-blueprint.html#build">Element Blueprint, What to build</a>: see “What keeps it incremental”</li>
+                <li><a href="lineage-plan-walkthrough.html">Plan Walkthrough</a>: how a connection earns trust, and loses it</li>
+                <li><a href="https://github.com/Kart-rc/lineage-collection-plan/blob/main/docs/06-element-lineage-factory-spec.md#incremental-engine">Doc 06, incremental engine</a></li>
+              </ul>
+            </dd>
+          </dl>
+        </article>
+
+        <article class="part" id="part-impact" aria-labelledby="h-part-impact">
+          <div class="part-head">
+            <span class="part-num" aria-hidden="true">5</span>
+            <h3 id="h-part-impact">Impact analysis</h3>
+          </div>
+          <p class="part-q">Before this change merges, who will it break?</p>
+          <dl>
+            <dt>How</dt>
+            <dd>
+              <p>For a pull request, the platform reads the changed code before and after, compares them field by field, sorts each change into breaking, possibly breaking or safe, then walks the map downstream. The answer arrives as one comment on the pull request, and owners of important readers are asked to sign off.</p>
+            </dd>
+            <dt>Example</dt>
+            <dd>
+              <p>Rename the orders field <code>shipping_tracking_id</code> to <code>tracking_id</code>. The usual protobuf compatibility check passes, because the field number is unchanged. The field-level comparison sees a rename with three readers: the accounting service, which reads the field by name and stops compiling; the column <code>accounting.shipping.shipping_tracking_id</code>; and the <code>stg_shipping</code> model below it. In the test replays, the expected answer is to stop the merge.</p>
+            </dd>
+            <dt>Go deeper</dt>
+            <dd>
+              <ul>
+                <li><a href="lineage-onboarding-guide.html#sec-simulator">Onboarding Guide, PR simulator</a>: try the pull request check yourself</li>
+                <li><a href="element-lineage-blueprint.html#build">Element Blueprint, What to build</a>: the four flows on one change</li>
+                <li><a href="https://github.com/Kart-rc/lineage-collection-plan/blob/main/docs/06-element-lineage-factory-spec.md#change-impact">Doc 06, change impact</a></li>
+              </ul>
+            </dd>
+          </dl>
+        </article>
+
+        <p class="note">
+          <strong>When something breaks anyway.</strong> The same map ranks the likely cause when a data check fails. On 27 November, 8 of 10 injected incidents were caught within 2 minutes. The <a href="lineage-readiness-brief.html#proof">Readiness Brief</a> shows how.
+        </p>
+      </section>
+
+      <section class="start-section" aria-labelledby="h-next">
+        <h2 id="h-next">What to read next</h2>
+        <div class="paths">
+          <div>
+            <h3>If you lead a team</h3>
+            <ol>
+              <li><a href="lineage-readiness-brief.html">Readiness Brief</a>: the decision, where it stands, and the asks</li>
+            </ol>
+          </div>
+          <div>
+            <h3>If you build the platform</h3>
+            <ol>
+              <li><a href="lineage-plan-walkthrough.html">Plan Walkthrough</a></li>
+              <li><a href="element-lineage-blueprint.html">Element Blueprint</a></li>
+              <li><a href="lineage-starter-kit.html">Starter Kit</a></li>
+            </ol>
+          </div>
+          <div>
+            <h3>If your app is being onboarded</h3>
+            <ol>
+              <li><a href="lineage-onboarding-guide.html">Onboarding Guide</a>: what you provide, step by step</li>
+            </ol>
           </div>
         </div>
 
-        <div class="hub-grid">
-          <article class="hub-card featured">
-            <span class="wave-tag">M7 Interactive Workbench</span>
-            <h3><a href="lineage-onboarding-guide.html">Lineage Onboarding Guide</a></h3>
-            <p class="small">Wave 0–5 onboarding ledger, Steps 0–6 interactive flow, persistent 10-item checklist, live <code>.lineage.yaml</code> builder &amp; schema validator, 10-extractor catalog, and PR overlay / ODCS gate / dispute simulator.</p>
-            <p class="small muted">Primary target linked from <code>docs/10-onboarding-an-application-flow.md</code>.</p>
-          </article>
-
-          <article class="hub-card">
-            <span class="wave-tag">Day-One Kit</span>
-            <h3><a href="lineage-starter-kit.html">Lineage Starter Kit</a></h3>
-            <p class="small">Interactive walkthrough of the starter checklist, runtime edge scoring simulator, and prototype capture commands.</p>
-          </article>
-
-          <article class="hub-card">
-            <span class="wave-tag">Architecture</span>
-            <h3><a href="lineage-components.html">Lineage Components</a></h3>
-            <p class="small">Six-layer interactive component map tracing ingestion, evidence envelopes, bitemporal graph, and query APIs.</p>
-          </article>
-
-          <article class="hub-card">
-            <span class="wave-tag">Build Plan</span>
-            <h3><a href="lineage-plan-walkthrough.html">Lineage Plan Walkthrough</a></h3>
-            <p class="small">Interactive phase timeline demonstrating how evidence confidence evolves across slices and waves.</p>
-          </article>
-
-          <article class="hub-card">
-            <span class="wave-tag">Executive &amp; Eng</span>
-            <h3><a href="lineage-readiness-brief.html">Lineage Readiness Brief</a></h3>
-            <p class="small">Leadership/engineering toggle briefing covering readiness gates, system map, run timeline, and required inputs.</p>
-          </article>
-
-          <article class="hub-card">
-            <span class="wave-tag">Deep Blueprint</span>
-            <h3><a href="element-lineage-blueprint.html">Element Lineage Blueprint</a></h3>
-            <p class="small">Five-view element-level architecture matrices, URN semantics, and governance contracts.</p>
-          </article>
+        <div class="table-scroll">
+          <table class="page-table">
+            <caption class="sr-only">Every page in this site and when to open it</caption>
+            <thead>
+              <tr><th scope="col">Page</th><th scope="col">Open it to</th><th scope="col">Parts</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><a href="lineage-readiness-brief.html">Readiness Brief</a></td><td>Get the decision on one page, for leaders or engineers, and see the shop broken ten ways</td><td>2, 5</td></tr>
+              <tr><td><a href="lineage-plan-walkthrough.html">Plan Walkthrough</a></td><td>See the map fill in phase by phase, and how a connection gains or loses trust</td><td>1, 4</td></tr>
+              <tr><td><a href="lineage-components.html">Components</a></td><td>See every collection component, what feeds each one, and who sets it up</td><td>1, 2</td></tr>
+              <tr><td><a href="element-lineage-blueprint.html">Element Blueprint</a></td><td>Go deep on field-level lineage: the market, what we build, and how it gets built</td><td>3, 4, 5</td></tr>
+              <tr><td><a href="lineage-onboarding-guide.html">Onboarding Guide</a></td><td>Onboard an application flow and try the pull request check</td><td>5</td></tr>
+              <tr><td><a href="lineage-starter-kit.html">Starter Kit</a></td><td>Run the first 30 days, with the risks and assumptions to test first</td><td>1</td></tr>
+            </tbody>
+          </table>
         </div>
+      </section>
+
+      <section class="start-section" aria-labelledby="h-words">
+        <h2 id="h-words">Words you will see</h2>
+        <dl class="glossary">
+          <dt>Edge</dt><dd>One connection on the map: “checkout calls payment”, or “this field feeds that column”.</dd>
+          <dt>Element</dt><dd>A single field or column, the finest level the map goes to.</dd>
+          <dt>Evidence</dt><dd>What backs an edge: a trace, a line of code, a query log. More independent evidence means more confidence.</dd>
+          <dt>Confidence</dt><dd>How sure the map is that an edge exists, from 0 to 1. An edge seen at runtime is usually 0.9 or higher.</dd>
+          <dt>Golden graph</dt><dd>The checked answer for the example, written by people with a code citation for every edge. Every collector is scored against it.</dd>
+          <dt>Slice</dt><dd>One end-to-end flow used to prove the approach before widening, here the shop's order flow.</dd>
+          <dt>Wave, phase</dt><dd>Phases are steps of the plan; waves are steps of the build. The Readiness Brief shows where each stands.</dd>
+        </dl>
       </section>
     </main>
 
     <footer class="site-footer">
-      <p>Lineage Collection Platform · Static HTML5 workbench under <code>site/</code> (works over both <code>http://</code> and <code>file://</code>).</p>
+      <p>Lineage Collection Platform · static pages under <code>site/</code>, which work over <code>http://</code> and <code>file://</code>. Source: <a href="https://github.com/Kart-rc/lineage-collection-plan">Kart-rc/lineage-collection-plan</a>.</p>
     </footer>
   </div>
 

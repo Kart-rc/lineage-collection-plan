@@ -196,7 +196,10 @@ def test_site_cross_links_and_fragments_resolve() -> None:
             assert target_file.is_file(), f"Broken link {href!r} in {page.name}"
             if frag:
                 target_parsed = parsed_cache.setdefault(target_file, _parse_html(target_file))
-                assert frag in target_parsed.ids, f"Broken fragment #{frag} on {target_file.name} from {page.name}"
+                prefix = ROUTED_FRAGMENTS.get(target_file.name)
+                assert frag in target_parsed.ids or (prefix and prefix + frag in target_parsed.ids), (
+                    f"Broken fragment #{frag} on {target_file.name} from {page.name}"
+                )
 
 
 def test_zero_dangerous_dom_sinks() -> None:
@@ -1214,3 +1217,54 @@ process.stdout.write(JSON.stringify({{
 
     app = APP_JS.read_text(encoding="utf-8")
     assert "Switching the tier-1 ODCS PR gate to block is separate" in app
+
+
+# Start-here front door: five parts, and no dead-end pages.
+
+START_HERE_PARTS = ("part-map", "part-trace", "part-fields", "part-incremental", "part-impact")
+# The blueprint shows one view at a time; its #market, #fit, #build, #factory and
+# #decide links are routes that its script maps to the section with id "v-<route>".
+ROUTED_FRAGMENTS = {"element-lineage-blueprint.html": "v-"}
+
+
+def _site_pages() -> list[Path]:
+    return sorted(SITE_DIR.glob("*.html"))
+
+
+def test_start_here_page_explains_the_five_parts() -> None:
+    parsed = _parse_html(INDEX_HTML)
+    raw = INDEX_HTML.read_text(encoding="utf-8")
+    for part_id in START_HERE_PARTS:
+        assert part_id in parsed.ids, f"index.html is missing the section #{part_id}"
+        assert f'href="#{part_id}"' in raw, f"index.html does not link to #{part_id} from the top"
+        article = raw.split(f'id="{part_id}"', 1)[1].split("</article>", 1)[0]
+        for label in ("How", "Example", "Go deeper"):
+            assert f"<dt>{label}</dt>" in article, f"#{part_id} is missing its {label!r} row"
+        deeper = article.split("<dt>Go deeper</dt>", 1)[1]
+        assert deeper.count("<a href=") >= 2, f"#{part_id} needs at least two go-deeper links"
+
+
+def test_every_page_links_back_to_start_here() -> None:
+    for page in _site_pages():
+        if page == INDEX_HTML:
+            continue
+        parsed = _parse_html(page)
+        assert "index.html" in parsed.links, f"{page.name} has no link back to index.html"
+
+
+def test_links_and_fragments_resolve_on_every_page() -> None:
+    parsed = {page.name: _parse_html(page) for page in _site_pages()}
+    for name, page in parsed.items():
+        for href in page.links:
+            if href.startswith(("http://", "https://", "mailto:")):
+                continue
+            target_part, _, frag = href.partition("#")
+            target = target_part or name
+            assert (SITE_DIR / target).is_file(), f"Broken link {href!r} in {name}"
+            if not frag:
+                continue
+            ids = parsed[target].ids
+            prefix = ROUTED_FRAGMENTS.get(target)
+            assert frag in ids or (prefix and prefix + frag in ids), (
+                f"Broken fragment #{frag} on {target} from {name}"
+            )
