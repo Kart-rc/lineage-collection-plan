@@ -23,6 +23,7 @@ test = ["pytest==9.0.2", "hypothesis==6.148.7", "openapi-spec-validator==0.9.0",
 lineage-ci = "lineage.ci:main"
 lineage-eval = "lineage.evaluation:main"
 lineage-api = "lineage.services.api:main"
+lineage-site = "lineage.services.site_ask:main"
 
 [project.entry-points."lineage_ci.extractors"]
 "dbt-sql" = "lineage.extractors.dbt_sql:extractor"
