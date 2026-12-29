@@ -316,8 +316,8 @@ footer { margin-top: 56px; padding-top: 16px; border-top: 1px solid var(--line);
 
 <div class="wrap" id="top">
 <nav class="start-here-bar" aria-label="Back to the start">
-  <a href="index.html">&larr; Start here: lineage in five parts</a>
-  <span>This page goes deeper on parts 2 and 5, and on where the build stands.</span>
+  <a href="index.html">&larr; Lineage map</a>
+  <span>This page goes deeper on <a href="lineage-in-five-parts.html">parts 2 and 5</a>, and on where the build stands.</span>
 </nav>
   <header class="masthead">
     <div class="eyebrow">Element-level lineage · readiness brief · 27 November 2026</div>
@@ -439,7 +439,7 @@ footer { margin-top: 56px; padding-top: 16px; border-top: 1px solid var(--line);
       <p>On 27 November the demo ran here twice with 23 containers and simulated shoppers. The first run (14:06 to 14:39 UTC) switched on a flag that changes where card data goes, then made payments fail half the time. The second (16:54 to 18:43 UTC) injected nine more incidents, from a stopped consumer to a decoy and a silent failure. The prototypes scored what lineage saw against the golden graph, with every threshold fixed before the runs.</p>
     </div>
     <div class="results">
-      <div class="res"><div class="top"><span class="mono">O1 · Baseline</span><span class="chip c-proven">Proven</span></div><b>Every connection we saw was expected</b><p>In both runs, 18 of 18 observed connections are in the golden graph, including all 13 the demo's own tests assert. Runtime confirmed all 17 finance columns the code says are written.</p></div>
+      <div class="res"><div class="top"><span class="mono">O1 · Baseline</span><span class="chip c-proven">Proven</span></div><b>Every connection we saw was expected</b><p>In both runs, all 18 observed connections are in the golden graph, including all 13 the demo's own tests assert. That is 18 of the 20 expected; the 2 missed are reached only from browser pages. Runtime confirmed all 17 finance columns the code says are written.</p></div>
       <div class="res"><div class="top"><span class="mono">O2 · Incremental</span><span class="chip c-proven">One case</span></div><b>A flag changed lineage, and we saw it</b><p>13 seconds after the flag went on, masked card numbers appeared in telemetry. No CVV or raw email ever left. The edges stopped when the flag went off.</p></div>
       <div class="res"><div class="top"><span class="mono">O3 · Impact</span><span class="chip c-ready">Not run yet</span></div><b>Real changes are ready to replay</b><p>Thirteen changes are prepared with their expected readers and gate result: six from the demo's history, the flag flip, and six written here. The impact engine itself is wave 3.</p></div>
       <div class="res"><div class="top"><span class="mono">O4 · Detect and resolve</span><span class="chip c-part">8 of 10</span></div><b>Caught fast, right cause first</b><p>8 of 10 incidents were caught within 2 minutes, and the true cause ranked first in all 8. The two misses fired no check at all: a silent cart failure and a traffic flood. That puts IR-5 at 80% against a 90% bar.</p></div>
