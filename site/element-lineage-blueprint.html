@@ -220,9 +220,17 @@ ol.ladder li.now { background: var(--accent-soft); margin: 0 -10px; padding-left
 .code pre { margin: 0; background: var(--sunk); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; overflow-x: auto; font: 12.5px/1.6 var(--f-mono); color: var(--ink); }
 footer.src { margin-top: 36px; padding-top: 16px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); display: grid; gap: 6px; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+/* Start-here bar: links this page back to site/index.html */
+.start-here-bar { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; padding: 10px 0; margin-bottom: 14px; border-bottom: 1px solid var(--line); font-size: 13.5px; line-height: 1.4; }
+.start-here-bar a { color: var(--accent); font-weight: 600; text-decoration: none; }
+.start-here-bar span { color: var(--muted); }
 </style>
 
 <div class="wrap">
+<nav class="start-here-bar" aria-label="Back to the start">
+  <a href="index.html">&larr; Lineage map</a>
+  <span>This page goes deeper on <a href="lineage-in-five-parts.html">parts 3, 4 and 5</a>.</span>
+</nav>
 <header class="top">
   <p class="eyebrow">Card-authorization slice · vendor assessment and build spec · November 2026</p>
   <h1>Lineage down to the field</h1>

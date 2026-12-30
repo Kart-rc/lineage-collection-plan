@@ -19,6 +19,9 @@ ROOT = Path(__file__).resolve().parent.parent
 SITE_DIR = ROOT / "site"
 GUIDE_HTML = SITE_DIR / "lineage-onboarding-guide.html"
 INDEX_HTML = SITE_DIR / "index.html"
+FIVE_PARTS_HTML = SITE_DIR / "lineage-in-five-parts.html"
+ATLAS_JS = SITE_DIR / "assets" / "atlas.js"
+ATLAS_DATA_JS = SITE_DIR / "assets" / "atlas-data.js"
 CORE_JS = SITE_DIR / "assets" / "onboarding-core.js"
 APP_JS = SITE_DIR / "assets" / "onboarding-app.js"
 ONBOARDING_CSS = SITE_DIR / "assets" / "onboarding.css"
@@ -113,7 +116,7 @@ def test_required_assets_exist() -> None:
         assert path.is_file(), f"Missing M7 deliverable: {path}"
 
 
-@pytest.mark.parametrize("html_path", [GUIDE_HTML, INDEX_HTML])
+@pytest.mark.parametrize("html_path", [GUIDE_HTML, INDEX_HTML, FIVE_PARTS_HTML])
 def test_html5_structure_landmarks_headings_and_accessibility(html_path: Path) -> None:
     raw = html_path.read_text(encoding="utf-8")
     assert raw.lstrip().startswith("<!DOCTYPE html>"), f"{html_path.name} must start with <!DOCTYPE html>"
@@ -196,19 +199,22 @@ def test_site_cross_links_and_fragments_resolve() -> None:
             assert target_file.is_file(), f"Broken link {href!r} in {page.name}"
             if frag:
                 target_parsed = parsed_cache.setdefault(target_file, _parse_html(target_file))
-                assert frag in target_parsed.ids, f"Broken fragment #{frag} on {target_file.name} from {page.name}"
+                prefix = ROUTED_FRAGMENTS.get(target_file.name)
+                assert frag in target_parsed.ids or (prefix and prefix + frag in target_parsed.ids), (
+                    f"Broken fragment #{frag} on {target_file.name} from {page.name}"
+                )
 
 
 def test_zero_dangerous_dom_sinks() -> None:
     sink_pattern = re.compile(r"\b(?:innerHTML|outerHTML|document\.write|eval\s*\()")
-    for path in (CORE_JS, APP_JS, GUIDE_HTML, INDEX_HTML):
+    for path in (CORE_JS, APP_JS, GUIDE_HTML, INDEX_HTML, FIVE_PARTS_HTML, ATLAS_JS, ATLAS_DATA_JS):
         content = path.read_text(encoding="utf-8")
         matches = sink_pattern.findall(content)
         assert not matches, f"Forbidden DOM sink(s) {matches} found in {path}"
 
 
 def test_node_syntax_check() -> None:
-    for js_file in (CORE_JS, APP_JS):
+    for js_file in (CORE_JS, APP_JS, ATLAS_JS, ATLAS_DATA_JS):
         proc = subprocess.run([NODE_BIN, "--check", str(js_file)], capture_output=True, text=True, check=False)
         assert proc.returncode == 0, f"node --check failed for {js_file}: {proc.stderr}"
 
@@ -1214,3 +1220,54 @@ process.stdout.write(JSON.stringify({{
 
     app = APP_JS.read_text(encoding="utf-8")
     assert "Switching the tier-1 ODCS PR gate to block is separate" in app
+
+
+# The map is the front door, the five-part page introduces it, and no page is a dead end.
+
+FIVE_PARTS = ("part-map", "part-trace", "part-fields", "part-incremental", "part-impact")
+# The blueprint shows one view at a time; its #market, #fit, #build, #factory and
+# #decide links are routes that its script maps to the section with id "v-<route>".
+ROUTED_FRAGMENTS = {"element-lineage-blueprint.html": "v-"}
+
+
+def _site_pages() -> list[Path]:
+    return sorted(SITE_DIR.glob("*.html"))
+
+
+def test_five_parts_page_explains_each_part() -> None:
+    parsed = _parse_html(FIVE_PARTS_HTML)
+    raw = FIVE_PARTS_HTML.read_text(encoding="utf-8")
+    for part_id in FIVE_PARTS:
+        assert part_id in parsed.ids, f"{FIVE_PARTS_HTML.name} is missing the section #{part_id}"
+        assert f'href="#{part_id}"' in raw, f"{FIVE_PARTS_HTML.name} does not link to #{part_id} from the top"
+        article = raw.split(f'id="{part_id}"', 1)[1].split("</article>", 1)[0]
+        for label in ("How", "Example", "Go deeper"):
+            assert f"<dt>{label}</dt>" in article, f"#{part_id} is missing its {label!r} row"
+        deeper = article.split("<dt>Go deeper</dt>", 1)[1]
+        assert deeper.count("<a href=") >= 2, f"#{part_id} needs at least two go-deeper links"
+
+
+def test_every_page_links_back_to_the_map() -> None:
+    for page in _site_pages():
+        if page == INDEX_HTML:
+            continue
+        parsed = _parse_html(page)
+        assert "index.html" in parsed.links, f"{page.name} has no link back to index.html"
+
+
+def test_links_and_fragments_resolve_on_every_page() -> None:
+    parsed = {page.name: _parse_html(page) for page in _site_pages()}
+    for name, page in parsed.items():
+        for href in page.links:
+            if href.startswith(("http://", "https://", "mailto:")):
+                continue
+            target_part, _, frag = href.partition("#")
+            target = target_part or name
+            assert (SITE_DIR / target).is_file(), f"Broken link {href!r} in {name}"
+            if not frag:
+                continue
+            ids = parsed[target].ids
+            prefix = ROUTED_FRAGMENTS.get(target)
+            assert frag in ids or (prefix and prefix + frag in ids), (
+                f"Broken fragment #{frag} on {target} from {name}"
+            )

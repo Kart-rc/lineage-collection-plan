@@ -243,9 +243,17 @@ footer { padding-top: 16px; border-top: 1px solid var(--line); font-size: 13px; 
 .gapbox ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+/* Start-here bar: links this page back to site/index.html */
+.start-here-bar { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; padding: 10px 0; margin-bottom: 14px; border-bottom: 1px solid var(--line); font-size: 13.5px; line-height: 1.4; }
+.start-here-bar a { color: var(--accent); font-weight: 600; text-decoration: none; }
+.start-here-bar span { color: var(--muted); }
 </style>
 
 <div class="wrap">
+<nav class="start-here-bar" aria-label="Back to the start">
+  <a href="index.html">&larr; Lineage map</a>
+  <span>This page goes deeper on <a href="lineage-in-five-parts.html">parts 1 and 4</a>, using the earlier card-payments example.</span>
+</nav>
 <header class="top">
   <p class="eyebrow">Lineage collection plan · card-authorization slice</p>
   <h1>How the lineage map gets built</h1>

@@ -4,97 +4,110 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="color-scheme" content="light dark">
-  <title>Lineage Collection Platform — Site Guides Hub</title>
+  <title>Lineage Map: Start Here</title>
+  <meta name="description" content="A map of how data moves through a business. Zoom from a domain to a business app, a service and the nine stages that read its lineage from code.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
-  <link rel="stylesheet" href="assets/onboarding.css">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:ital,wght@0,400;0,700;0,800;1,400&family=Overpass+Mono:wght@400;600&display=swap">
+  <link rel="stylesheet" href="assets/atlas.css">
 </head>
 <body>
-  <a class="skip-link" href="#main-content">Skip to main content</a>
+  <a class="skip-link" href="#main-content">Skip to the map</a>
 
-  <div class="wrap">
-    <header class="site-header">
-      <div class="topbar">
-        <nav class="site-nav" aria-label="Site pages">
-          <a href="index.html" aria-current="page">Hub</a>
-          <a href="lineage-onboarding-guide.html">Onboarding Workbench</a>
-          <a href="lineage-starter-kit.html">Starter Kit</a>
-          <a href="lineage-components.html">Components</a>
-          <a href="lineage-plan-walkthrough.html">Plan Walkthrough</a>
-          <a href="lineage-readiness-brief.html">Readiness Brief</a>
-          <a href="element-lineage-blueprint.html">Element Blueprint</a>
-        </nav>
-        <div class="topbar-actions">
-          <button type="button" class="btn" id="btn-theme-toggle" aria-pressed="false">Theme: Light</button>
-        </div>
-      </div>
+  <header class="bar">
+    <a class="brand" href="index.html" aria-current="page">Lineage map</a>
+    <nav class="pages" aria-label="Site pages">
+      <a class="deep" href="lineage-in-five-parts.html">Five Parts</a>
+      <a class="deep" href="lineage-readiness-brief.html">Readiness Brief</a>
+      <a class="deep" href="lineage-plan-walkthrough.html">Plan Walkthrough</a>
+      <a class="deep" href="lineage-components.html">Components</a>
+      <a class="deep" href="element-lineage-blueprint.html">Element Blueprint</a>
+      <a class="deep" href="lineage-onboarding-guide.html">Onboarding Guide</a>
+      <a class="deep" href="lineage-starter-kit.html">Starter Kit</a>
+      <a class="all" href="#pages">All pages</a>
+    </nav>
+    <button type="button" class="theme" id="btn-theme-toggle" aria-pressed="false">Dark</button>
+  </header>
 
-      <div class="hero-band">
-        <div class="eyebrow">Lineage Collection Platform · Documentation &amp; Interactive Tools</div>
-        <h1>Lineage Platform Interactive Guides</h1>
-        <p class="lede">
-          Central hub for application onboarding, component architecture, starter-kit validation, and element-level lineage blueprints across Waves 0–5.
-        </p>
-      </div>
-    </header>
-
-    <main id="main-content">
-      <section class="wb-section" aria-labelledby="h-hub">
-        <div class="sec-head">
-          <div class="sec-head-text">
-            <div class="eyebrow">6 Interactive Guides</div>
-            <h2 id="h-hub">Explore Platform Pages</h2>
+  <main id="main-content" tabindex="-1">
+    <div class="atlas" id="atlas" data-level="0">
+      <div class="side-top">
+        <h1>Know what a change touches before you make it</h1>
+        <p class="lede">See how data moves through the business, from a domain down to the code that moves it.</p>
+        <div class="here" id="here" hidden>
+          <button type="button" class="round" id="btn-back" aria-label="Zoom out one level"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M12 4 L6 10 L12 16"></path></svg></button>
+          <div>
+            <div class="crumb" id="here-kind"></div>
+            <h2 id="here-name" tabindex="-1"></h2>
           </div>
         </div>
-
-        <div class="hub-grid">
-          <article class="hub-card featured">
-            <span class="wave-tag">M7 Interactive Workbench</span>
-            <h3><a href="lineage-onboarding-guide.html">Lineage Onboarding Guide</a></h3>
-            <p class="small">Wave 0–5 onboarding ledger, Steps 0–6 interactive flow, persistent 10-item checklist, live <code>.lineage.yaml</code> builder &amp; schema validator, 10-extractor catalog, and PR overlay / ODCS gate / dispute simulator.</p>
-            <p class="small muted">Primary target linked from <code>docs/10-onboarding-an-application-flow.md</code>.</p>
-          </article>
-
-          <article class="hub-card">
-            <span class="wave-tag">Day-One Kit</span>
-            <h3><a href="lineage-starter-kit.html">Lineage Starter Kit</a></h3>
-            <p class="small">Interactive walkthrough of the starter checklist, runtime edge scoring simulator, and prototype capture commands.</p>
-          </article>
-
-          <article class="hub-card">
-            <span class="wave-tag">Architecture</span>
-            <h3><a href="lineage-components.html">Lineage Components</a></h3>
-            <p class="small">Six-layer interactive component map tracing ingestion, evidence envelopes, bitemporal graph, and query APIs.</p>
-          </article>
-
-          <article class="hub-card">
-            <span class="wave-tag">Build Plan</span>
-            <h3><a href="lineage-plan-walkthrough.html">Lineage Plan Walkthrough</a></h3>
-            <p class="small">Interactive phase timeline demonstrating how evidence confidence evolves across slices and waves.</p>
-          </article>
-
-          <article class="hub-card">
-            <span class="wave-tag">Executive &amp; Eng</span>
-            <h3><a href="lineage-readiness-brief.html">Lineage Readiness Brief</a></h3>
-            <p class="small">Leadership/engineering toggle briefing covering readiness gates, system map, run timeline, and required inputs.</p>
-          </article>
-
-          <article class="hub-card">
-            <span class="wave-tag">Deep Blueprint</span>
-            <h3><a href="element-lineage-blueprint.html">Element Lineage Blueprint</a></h3>
-            <p class="small">Five-view element-level architecture matrices, URN semantics, and governance contracts.</p>
-          </article>
+        <div class="find" id="find">
+          <label class="sr-only" for="find-input">Find a service, field or table</label>
+          <input id="find-input" type="text" role="combobox" autocomplete="off" autocapitalize="off" spellcheck="false" aria-expanded="false" aria-controls="find-list" aria-autocomplete="list" placeholder="Find a service, field or table">
+          <div class="find-list" id="find-list" role="listbox" aria-label="Places on the map" hidden></div>
         </div>
+      </div>
+
+      <section class="map" id="map" aria-label="Lineage map">
+        <svg class="sea" id="sea" aria-hidden="true"></svg>
+        <div id="lands"></div>
+        <svg class="roads" id="roads" aria-hidden="true"></svg>
+        <div id="towns"></div>
+        <div id="pins"></div>
+        <div class="tag" id="tag" hidden></div>
+        <div class="plan" id="plan" hidden></div>
+        <nav class="rungs" id="rungs" aria-label="Zoom level"></nav>
+        <div class="zoom" id="zoom">
+          <button type="button" id="btn-in" aria-label="Zoom in"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3 L10 17 M3 10 L17 10"></path></svg></button>
+          <button type="button" id="btn-out" aria-label="Zoom out"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10 L17 10"></path></svg></button>
+        </div>
+        <noscript><p class="noscript">The map needs JavaScript. <a href="lineage-in-five-parts.html">Read the same story in five parts</a> instead.</p></noscript>
       </section>
-    </main>
 
-    <footer class="site-footer">
-      <p>Lineage Collection Platform · Static HTML5 workbench under <code>site/</code> (works over both <code>http://</code> and <code>file://</code>).</p>
-    </footer>
-  </div>
+      <div class="side-bottom">
+        <div class="asks" id="asks" role="group" aria-label="Questions to ask the map"></div>
+        <div class="answer" id="answer"></div>
+        <div id="stage-slot"></div>
+        <ul class="key" id="key">
+          <li><svg width="44" height="12" viewBox="0 0 44 12" aria-hidden="true"><path class="edge" d="M4 6H40"></path><path class="road" d="M4 6H40"></path></svg>Seen running</li>
+          <li><svg width="44" height="12" viewBox="0 0 44 12" aria-hidden="true"><path class="dash" d="M4 6H40"></path></svg>Found in code only</li>
+        </ul>
+        <p class="note">Real code from the open-source OpenTelemetry Demo shop. Its domains and business apps are grouped here for illustration. A live run on 27 November found 18 of its 20 connections between services and the orders topic.</p>
+      </div>
+    </div>
+    <p class="sr-only" id="live" role="status"></p>
 
-  <script defer src="assets/onboarding-core.js"></script>
-  <script defer src="assets/onboarding-app.js"></script>
+    <section class="more" id="pages" aria-labelledby="h-pages">
+      <h2 id="h-pages">Where to go from the map</h2>
+      <div class="doors">
+        <div>
+          <h3>New to lineage</h3>
+          <p><a href="lineage-in-five-parts.html">Lineage in five parts</a>: what the map is for, with one worked example and a glossary.</p>
+        </div>
+        <div>
+          <h3>Leading a team</h3>
+          <p><a href="lineage-readiness-brief.html">Readiness Brief</a>: the decision, where it stands and the asks.</p>
+        </div>
+        <div>
+          <h3>Building the platform</h3>
+          <p><a href="lineage-plan-walkthrough.html">Plan Walkthrough</a>: watch the map fill in, phase by phase.</p>
+          <p><a href="lineage-components.html">Components</a>: what feeds each collector.</p>
+          <p><a href="element-lineage-blueprint.html">Element Blueprint</a>: lineage down to the field.</p>
+          <p><a href="lineage-starter-kit.html">Starter Kit</a>: the first 30 days.</p>
+        </div>
+        <div>
+          <h3>Bringing an app on board</h3>
+          <p><a href="lineage-onboarding-guide.html">Onboarding Guide</a>: what you provide, step by step.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <p>Static pages under <code>site/</code>. Source: <a href="https://github.com/Kart-rc/lineage-collection-plan">Kart-rc/lineage-collection-plan</a>.</p>
+  </footer>
+
+  <script defer src="assets/atlas-data.js"></script>
+  <script defer src="assets/atlas.js"></script>
 </body>
 </html>
